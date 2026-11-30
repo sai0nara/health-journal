@@ -126,12 +126,10 @@ object SyncMerge {
             val local = if (rawLocal.profileId == profileId) rawLocal else rawLocal.copy(profileId = profileId).also { it.tags = rawLocal.tags }
             val key = profileId to local.entry_id
             val cloud = result[key]
-            val cloudWins = cloud != null && cloud.lastModified >= local.lastModified
-            val localWins = !cloudWins
-            if (localWins) {
+            if (cloud == null || local.lastModified > cloud.lastModified) {
                 val tags = localTagsForEntry(local.entry_id)
                 result[key] = local.withTags(tags)
-            } else if (cloud != null && cloud.tags == null) {
+            } else if (cloud.tags == null) {
                 // Cloud copy won but carries no tag info (legacy payload):
                 // preserve local tags instead of wiping them.
                 val tags = localTagsForEntry(local.entry_id)

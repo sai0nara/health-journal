@@ -294,8 +294,11 @@ class MainActivity : ComponentActivity() {
                     composable("workout") {
                         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                         val vibrator = androidx.compose.runtime.remember {
-                            getSystemService(android.content.Context.VIBRATOR_SERVICE)
-                                as? android.os.Vibrator
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+                            } else {
+                                getSystemService(android.os.Vibrator::class.java)
+                            }
                         }
                         val workoutViewModelFactory = androidx.compose.runtime.remember {
                             com.example.healthjournal.viewmodel.WorkoutViewModelFactory(

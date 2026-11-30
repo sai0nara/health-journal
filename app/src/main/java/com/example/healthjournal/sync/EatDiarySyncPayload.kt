@@ -9,10 +9,10 @@ import com.google.gson.Gson
 private object EatDiaryCodec {
     val gson = Gson()
 
-    fun <T> parseList(json: String?, arrayClass: Class<Array<T>>): List<T> {
+    fun <T : Any> parseList(json: String?, arrayClass: Class<Array<T?>>): List<T> {
         if (json.isNullOrBlank()) return emptyList()
         return try {
-            gson.fromJson(json, arrayClass)?.toList().orEmpty()
+            gson.fromJson(json, arrayClass)?.filterNotNull().orEmpty()
         } catch (_: Exception) {
             emptyList()
         }
@@ -30,8 +30,7 @@ object MealLogSyncPayload {
         json: String?,
         defaultProfileId: String = SELF_PROFILE_ID
     ): List<MealLogEntry> {
-        return EatDiaryCodec.parseList(json, Array<MealLogEntry>::class.java).mapNotNull { meal ->
-            if (meal == null) return@mapNotNull null
+        return EatDiaryCodec.parseList(json, Array<MealLogEntry?>::class.java).mapNotNull { meal ->
             val id = (meal.id as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val localDate = (meal.localDate as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val slot = (meal.mealSlot as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
@@ -61,8 +60,7 @@ object WaterLogSyncPayload {
         json: String?,
         defaultProfileId: String = SELF_PROFILE_ID
     ): List<WaterLogEntry> {
-        return EatDiaryCodec.parseList(json, Array<WaterLogEntry>::class.java).mapNotNull { entry ->
-            if (entry == null) return@mapNotNull null
+        return EatDiaryCodec.parseList(json, Array<WaterLogEntry?>::class.java).mapNotNull { entry ->
             val id = (entry.id as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val localDate = (entry.localDate as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             if (entry.amountMl <= 0) return@mapNotNull null
@@ -84,8 +82,7 @@ object CustomFoodSyncPayload {
 
     @Suppress("UNNECESSARY_SAFE_CALL", "UNNECESSARY_ELVIS", "USELESS_ELVIS")
     fun fromJson(json: String?): List<FoodCatalogItem> {
-        return EatDiaryCodec.parseList(json, Array<FoodCatalogItem>::class.java).mapNotNull { item ->
-            if (item == null) return@mapNotNull null
+        return EatDiaryCodec.parseList(json, Array<FoodCatalogItem?>::class.java).mapNotNull { item ->
             val id = (item.id as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val name = (item.name as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             item.copy(
