@@ -4,11 +4,15 @@ import com.example.healthjournal.data.local.AttachmentData
 import com.example.healthjournal.data.local.BodyMeasurementEntry
 import com.example.healthjournal.data.local.DeletedEntry
 import com.example.healthjournal.data.local.EntryTagCrossRef
+import com.example.healthjournal.data.local.FoodCatalogItem
+import com.example.healthjournal.data.local.FoodPortionMemory
 import com.example.healthjournal.data.local.GoalEntity
 import com.example.healthjournal.data.local.JournalEntry
+import com.example.healthjournal.data.local.MealLogEntry
 import com.example.healthjournal.data.local.PersonalCard
 import com.example.healthjournal.data.local.ProfileEntity
 import com.example.healthjournal.data.local.SELF_PROFILE_ID
+import com.example.healthjournal.data.local.WaterLogEntry
 import com.example.healthjournal.data.local.WorkoutPreset
 import com.example.healthjournal.data.local.WorkoutSession
 import com.example.healthjournal.data.local.sanitized
@@ -110,6 +114,39 @@ class BackupDataReader(private val gson: Gson) {
                     profileId = pid
                 )
             }
+        val foodCatalog = readList(stagingDir, BackupWriter.EntityFile.FOOD_CATALOG, FoodCatalogItem::class.java)
+            .mapNotNull { item ->
+                val id = (item.id as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val name = (item.name as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                item.copy(id = id, name = name)
+            }
+        val mealLogs = readList(stagingDir, BackupWriter.EntityFile.MEAL_LOGS, MealLogEntry::class.java)
+            .mapNotNull { m ->
+                val id = (m.id as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val localDate = (m.localDate as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val pid = (m.profileId as String?)?.takeIf { it.isNotBlank() } ?: SELF_PROFILE_ID
+                m.copy(
+                    id = id,
+                    profileId = pid,
+                    localDate = localDate,
+                    mealSlot = (m.mealSlot as String?)?.takeIf { it.isNotBlank() } ?: "SNACK",
+                    foodNameSnapshot = (m.foodNameSnapshot as String?) ?: "",
+                    photoUrls = (m.photoUrls as List<String>?)?.filterNotNull() ?: emptyList()
+                )
+            }
+        val waterLogs = readList(stagingDir, BackupWriter.EntityFile.WATER_LOGS, WaterLogEntry::class.java)
+            .mapNotNull { w ->
+                val id = (w.id as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val localDate = (w.localDate as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val pid = (w.profileId as String?)?.takeIf { it.isNotBlank() } ?: SELF_PROFILE_ID
+                w.copy(id = id, profileId = pid, localDate = localDate)
+            }
+        val foodPortionMemories = readList(stagingDir, BackupWriter.EntityFile.FOOD_PORTION_MEMORY, FoodPortionMemory::class.java)
+            .mapNotNull { mem ->
+                val fid = (mem.foodId as String?)?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                val pid = (mem.profileId as String?)?.takeIf { it.isNotBlank() } ?: SELF_PROFILE_ID
+                mem.copy(profileId = pid, foodId = fid)
+            }
         return BackupData(
             journalEntries = journalEntries,
             bodyMeasurements = bodyMeasurements,
@@ -119,7 +156,11 @@ class BackupDataReader(private val gson: Gson) {
             entryTags = entryTags,
             workoutSessions = workoutSessions,
             presets = presets,
-            profiles = profiles
+            profiles = profiles,
+            foodCatalog = foodCatalog,
+            mealLogs = mealLogs,
+            waterLogs = waterLogs,
+            foodPortionMemories = foodPortionMemories
         )
     }
 

@@ -18,6 +18,9 @@ class RoomProfileDataEraser(
         val doomedEntries = runCatching {
             database.journalDao().getAllEntriesInDateRange(profileId, 0L, Long.MAX_VALUE)
         }.getOrDefault(emptyList())
+        val doomedMealPhotos = runCatching {
+            database.mealLogDao().getAllForProfile(profileId).flatMap { it.photoUrls }
+        }.getOrDefault(emptyList())
         database.withTransaction {
             database.journalDao().deleteAllForProfile(profileId)
             database.bodyMeasurementDao().clearAll(profileId)
@@ -25,19 +28,27 @@ class RoomProfileDataEraser(
             database.personalCardDao().clearAll(profileId)
             database.workoutSessionDao().clearAll(profileId)
             database.workoutPresetDao().clearAll(profileId)
+            database.mealLogDao().clearAll(profileId)
+            database.waterLogDao().clearAll(profileId)
+            database.foodPortionMemoryDao().clearAll(profileId)
             database.profileDeletionDao().insert(ProfileDeletionEntity(profileId))
             database.profileDao().delete(profileId)
         }
-        deleteProfileSandboxMedia(profileId, doomedEntries)
+        deleteProfileSandboxMedia(profileId, doomedEntries, doomedMealPhotos)
     }
 
-    private fun deleteProfileSandboxMedia(profileId: String, entries: List<JournalEntry>) {
+    private fun deleteProfileSandboxMedia(
+        profileId: String,
+        entries: List<JournalEntry>,
+        extraPhotoUrls: List<String> = emptyList()
+    ) {
         val sandboxRoot = filesDir ?: return
         val sandboxPath = sandboxRoot.absolutePath
         entries.forEach { entry ->
             entry.photo_urls?.forEach { url -> deleteSandboxedFile(url, sandboxPath) }
             entry.attachments?.forEach { att -> deleteSandboxedFile(att.uri, sandboxPath) }
         }
+        extraPhotoUrls.forEach { url -> deleteSandboxedFile(url, sandboxPath) }
         if (profileId.isNotBlank() && profileId != SELF_PROFILE_ID) {
             File(sandboxRoot, "photos/$profileId").takeIf { it.exists() }?.deleteRecursively()
             File(sandboxRoot, "attachments/$profileId").takeIf { it.exists() }?.deleteRecursively()

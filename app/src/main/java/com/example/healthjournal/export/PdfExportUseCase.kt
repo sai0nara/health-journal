@@ -5,7 +5,10 @@ import android.content.Context
 import android.net.Uri
 import com.example.healthjournal.data.JournalRepository
 import com.example.healthjournal.data.local.JournalEntry
+import com.example.healthjournal.data.local.MealLogDao
 import com.example.healthjournal.data.local.UnitConverter
+import com.example.healthjournal.data.local.WaterLogDao
+import com.example.healthjournal.domain.MealSlot
 import com.itextpdf.io.image.ImageDataFactory
 import com.itextpdf.kernel.pdf.PdfDocument
 import com.itextpdf.kernel.pdf.PdfWriter
@@ -15,13 +18,18 @@ import com.itextpdf.layout.element.Paragraph
 import com.itextpdf.layout.properties.TextAlignment
 import java.io.File
 import java.text.SimpleDateFormat
+import java.time.ZoneId
 import java.util.*
+import kotlin.math.roundToInt
 
 class PdfExportUseCase(
     private val context: Context,
     private val repository: JournalRepository,
     private val exportsDir: File,
-    private val imageResizer: ImageResizer
+    private val imageResizer: ImageResizer,
+    private val mealLogDao: MealLogDao? = null,
+    private val waterLogDao: WaterLogDao? = null,
+    private val zoneId: ZoneId = ZoneId.systemDefault()
 ) {
     suspend fun execute(startDate: Long, endDate: Long): File =
         execute(
@@ -82,7 +90,56 @@ class PdfExportUseCase(
                 )
 
                 val entries = entriesByProfile[profileId].orEmpty()
-                if (entries.isEmpty()) {
+                val mealsInRange = mealLogDao?.getAllForProfile(profileId)
+                    ?.filter { it.deletedAt == null && it.timestamp in startDate..endDate }
+                    .orEmpty()
+                val waterInRange = waterLogDao?.getAllForProfile(profileId)
+                    ?.filter { it.deletedAt == null && it.timestamp in startDate..endDate }
+                    .orEmpty()
+                val mealsByDate = mealsInRange.groupBy { it.localDate }
+                val waterByDate = waterInRange.groupBy { it.localDate }
+                val nutritionDates = (mealsByDate.keys + waterByDate.keys).distinct().sortedDescending()
+
+                if (nutritionDates.isNotEmpty()) {
+                    val summaryTitle = context.getString(R.string.export_pdf_nutrition_summary)
+                        ?.takeIf { it.isNotBlank() }
+                        ?: "Nutrition & Hydration Summary"
+                    document.add(
+                        Paragraph(summaryTitle)
+                            .setBold()
+                            .setFontSize(13f)
+                            .setMarginTop(8f)
+                    )
+                    nutritionDates.forEach { date ->
+                        val dayMeals = mealsByDate[date].orEmpty()
+                        val dayWater = waterByDate[date].orEmpty()
+                        val totalKcal = dayMeals.sumOf { it.kcal }.roundToInt()
+                        val totalP = dayMeals.sumOf { it.proteinG }.roundToInt()
+                        val totalC = dayMeals.sumOf { it.carbsG }.roundToInt()
+                        val totalF = dayMeals.sumOf { it.fatG }.roundToInt()
+                        val totalWaterMl = dayWater.sumOf { it.amountMl }
+                        document.add(
+                            Paragraph("$date: $totalKcal kcal (P ${totalP}g · C ${totalC}g · F ${totalF}g) · Water: $totalWaterMl ml")
+                                .setBold()
+                                .setFontSize(11f)
+                        )
+                        MealSlot.entries.forEach { slot ->
+                            val slotMeals = dayMeals.filter { it.mealSlot == slot.name }
+                            if (slotMeals.isNotEmpty()) {
+                                val slotLabel = slot.name.lowercase().replaceFirstChar { it.uppercase() }
+                                val slotKcal = slotMeals.sumOf { it.kcal }.roundToInt()
+                                val names = slotMeals.joinToString(", ") { it.foodNameSnapshot }
+                                document.add(
+                                    Paragraph("  $slotLabel: $slotKcal kcal — $names")
+                                        .setFontSize(10f)
+                                        .setMarginLeft(12f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (entries.isEmpty() && nutritionDates.isEmpty()) {
                     val emptyText = context.getString(R.string.export_pdf_no_entries)
                         ?.takeIf { it.isNotBlank() }
                         ?: "No entries in selected period."

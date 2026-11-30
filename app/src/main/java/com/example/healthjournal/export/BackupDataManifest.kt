@@ -3,10 +3,14 @@ package com.example.healthjournal.export
 import com.example.healthjournal.data.local.BodyMeasurementEntry
 import com.example.healthjournal.data.local.DeletedEntry
 import com.example.healthjournal.data.local.EntryTagCrossRef
+import com.example.healthjournal.data.local.FoodCatalogItem
+import com.example.healthjournal.data.local.FoodPortionMemory
 import com.example.healthjournal.data.local.GoalEntity
 import com.example.healthjournal.data.local.JournalEntry
+import com.example.healthjournal.data.local.MealLogEntry
 import com.example.healthjournal.data.local.PersonalCard
 import com.example.healthjournal.data.local.ProfileEntity
+import com.example.healthjournal.data.local.WaterLogEntry
 import com.example.healthjournal.data.local.WorkoutPreset
 import com.example.healthjournal.data.local.WorkoutSession
 
@@ -24,6 +28,10 @@ data class BackupData(
     val workoutSessions: List<WorkoutSession> = emptyList(),
     val presets: List<WorkoutPreset> = emptyList(),
     val profiles: List<ProfileEntity> = emptyList(),
+    val foodCatalog: List<FoodCatalogItem> = emptyList(),
+    val mealLogs: List<MealLogEntry> = emptyList(),
+    val waterLogs: List<WaterLogEntry> = emptyList(),
+    val foodPortionMemories: List<FoodPortionMemory> = emptyList(),
     val formatVersion: Int = if (profiles.isNotEmpty()) BackupWriter.BACKUP_FORMAT_VERSION else 1
 )
 

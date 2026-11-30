@@ -648,6 +648,50 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate22To23_CreatesEatDiaryTablesAndPreservesExistingData() {
+        helper.createDatabase("$dbName-22-23", 22).apply {
+            execSQL(
+                "INSERT INTO profiles (id, name, relationship, accentColor, isArchived, createdAt, lastModified, isSynced, syncStatus) " +
+                    "VALUES ('self', 'Me', 'SELF', NULL, 0, 1000, 1000, 0, 'PENDING_SYNC')"
+            )
+            execSQL(
+                "INSERT INTO journal_entries (entry_id, timestamp, lastModified, description, profileId) " +
+                    "VALUES ('entry_22_23', 1000, 1000, 'Before 22 to 23', 'self')"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(
+            "$dbName-22-23",
+            23,
+            true,
+            JournalDatabase.MIGRATION_22_23
+        )
+
+        db.query("SELECT description FROM journal_entries WHERE entry_id = 'entry_22_23'").use { cursor ->
+            org.junit.Assert.assertTrue(cursor.moveToFirst())
+            org.junit.Assert.assertEquals("Before 22 to 23", cursor.getString(0))
+        }
+
+        db.execSQL(
+            "INSERT INTO food_catalog (id, name, kcalPer100g, proteinPer100g, carbsPer100g, fatPer100g, isUserAdded, isArchived, lastModified) " +
+                "VALUES ('f1', 'Oats', 370.0, 13.0, 67.0, 7.0, 0, 0, 1000)"
+        )
+        db.execSQL(
+            "INSERT INTO meal_logs (id, profileId, localDate, timestamp, mealSlot, foodId, foodNameSnapshot, portionGrams, kcal, proteinG, carbsG, fatG, photoUrls, lastModified) " +
+                "VALUES ('m1', 'self', '2026-11-27', 1000, 'BREAKFAST', 'f1', 'Oats', 100.0, 370.0, 13.0, 67.0, 7.0, '[]', 1000)"
+        )
+        db.execSQL(
+            "INSERT INTO water_logs (id, profileId, localDate, timestamp, createdAt, amountMl, lastModified) " +
+                "VALUES ('w1', 'self', '2026-11-27', 1000, 1000, 250, 1000)"
+        )
+        db.execSQL(
+            "INSERT INTO food_portion_memory (profileId, foodId, lastQuantity, lastUnit, lastPortionGrams, useCount, lastUsedAt) " +
+                "VALUES ('self', 'f1', 100.0, 'GRAMS', 100.0, 1, 1000)"
+        )
+    }
+
     private fun assertProfileId(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         table: String,

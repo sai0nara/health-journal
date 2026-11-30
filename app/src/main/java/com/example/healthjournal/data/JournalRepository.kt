@@ -165,6 +165,10 @@ class JournalRepository(
         journalDao.removeDeletedEntriesBefore(profileId, now - TOMBSTONE_GRACE_PERIOD_MS)
     }
 
+    suspend fun clearDeletedEntry(profileId: String, entryId: String) {
+        journalDao.removeDeletedEntries(profileId, listOf(entryId))
+    }
+
     companion object {
         const val TOMBSTONE_GRACE_PERIOD_MS = 30L * 24 * 60 * 60 * 1000 // 30 days
     }

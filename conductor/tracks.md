@@ -89,4 +89,9 @@ This file tracks all major tracks for the project. Each track has its own detail
 - [x] **Track: Fix defects from Docs/Defects.md (vitals journal text & #Health tag, HTML stripping in Recent Activity, and History calendar Apply button visibility)**
   *Link: [./tracks/fix_defects_20261122/](./tracks/fix_defects_20261122/)*
 
+---
+
+- [x] **Track: Eat Diary (Nutrition, Barcode Catalog & Hydration Tracking)**
+  *Link: [./tracks/eat_diary_20261127/](./tracks/eat_diary_20261127/)*
+
 

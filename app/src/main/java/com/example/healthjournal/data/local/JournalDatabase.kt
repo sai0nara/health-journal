@@ -8,7 +8,27 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.util.Locale
 
-@Database(entities = [JournalEntry::class, DeletedEntry::class, EntryTagCrossRef::class, BodyMeasurementEntry::class, GoalEntity::class, PersonalCard::class, WorkoutSession::class, WorkoutPreset::class, ExerciseCatalogItem::class, ProfileEntity::class, ProfileDeletionEntity::class], version = 22, exportSchema = true)
+@Database(
+    entities = [
+        JournalEntry::class,
+        DeletedEntry::class,
+        EntryTagCrossRef::class,
+        BodyMeasurementEntry::class,
+        GoalEntity::class,
+        PersonalCard::class,
+        WorkoutSession::class,
+        WorkoutPreset::class,
+        ExerciseCatalogItem::class,
+        ProfileEntity::class,
+        ProfileDeletionEntity::class,
+        FoodCatalogItem::class,
+        MealLogEntry::class,
+        WaterLogEntry::class,
+        FoodPortionMemory::class
+    ],
+    version = 23,
+    exportSchema = true
+)
 @androidx.room.TypeConverters(JournalTypeConverters::class)
 abstract class JournalDatabase : RoomDatabase() {
     abstract fun journalDao(): JournalDao
@@ -29,12 +49,20 @@ abstract class JournalDatabase : RoomDatabase() {
 
     abstract fun profileDeletionDao(): ProfileDeletionDao
 
+    abstract fun foodCatalogDao(): FoodCatalogDao
+
+    abstract fun mealLogDao(): MealLogDao
+
+    abstract fun waterLogDao(): WaterLogDao
+
+    abstract fun foodPortionMemoryDao(): FoodPortionMemoryDao
+
     companion object {
         @Volatile
         private var INSTANCE: JournalDatabase? = null
 
         /** Current Room database schema version; single-sourced for restore validation. */
-        const val CURRENT_SCHEMA_VERSION: Int = 22
+        const val CURRENT_SCHEMA_VERSION: Int = 23
 
         // v1 -> v2: add isSynced
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -468,6 +496,60 @@ abstract class JournalDatabase : RoomDatabase() {
             }
         }
 
+        // v22 -> v23: Eat Diary tables (food_catalog, meal_logs, water_logs, food_portion_memory).
+        val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `food_catalog` (" +
+                        "`id` TEXT NOT NULL, `name` TEXT NOT NULL, `nameRu` TEXT, `brand` TEXT, " +
+                        "`barcode` TEXT, `kcalPer100g` REAL NOT NULL, `proteinPer100g` REAL NOT NULL, " +
+                        "`carbsPer100g` REAL NOT NULL, `fatPer100g` REAL NOT NULL, " +
+                        "`fiberPer100g` REAL, `sugarPer100g` REAL, " +
+                        "`defaultServingLabel` TEXT, `defaultServingLabelRu` TEXT, " +
+                        "`defaultServingWeightG` REAL, `isUserAdded` INTEGER NOT NULL, " +
+                        "`isArchived` INTEGER NOT NULL, `deletedAt` INTEGER, `cachedAt` INTEGER, " +
+                        "`lastModified` INTEGER NOT NULL, `isSynced` INTEGER, `syncStatus` TEXT, " +
+                        "PRIMARY KEY(`id`))"
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_food_catalog_name` ON `food_catalog` (`name`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_food_catalog_barcode` ON `food_catalog` (`barcode`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_food_catalog_isArchived` ON `food_catalog` (`isArchived`)")
+
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `meal_logs` (" +
+                        "`id` TEXT NOT NULL, `profileId` TEXT NOT NULL, `localDate` TEXT NOT NULL, " +
+                        "`timestamp` INTEGER NOT NULL, `mealSlot` TEXT NOT NULL, `foodId` TEXT, " +
+                        "`foodNameSnapshot` TEXT NOT NULL, `brandSnapshot` TEXT, `portionGrams` REAL NOT NULL, " +
+                        "`servingLabelSnapshot` TEXT, `servingQuantitySnapshot` REAL, " +
+                        "`kcal` REAL NOT NULL, `proteinG` REAL NOT NULL, `carbsG` REAL NOT NULL, " +
+                        "`fatG` REAL NOT NULL, `fiberG` REAL, `sugarG` REAL, " +
+                        "`photoUrls` TEXT NOT NULL, `deletedAt` INTEGER, `lastModified` INTEGER NOT NULL, " +
+                        "`isSynced` INTEGER, `syncStatus` TEXT, PRIMARY KEY(`id`))"
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_logs_profileId_localDate` ON `meal_logs` (`profileId`, `localDate`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_logs_profileId_timestamp` ON `meal_logs` (`profileId`, `timestamp`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_meal_logs_profileId_deletedAt` ON `meal_logs` (`profileId`, `deletedAt`)")
+
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `water_logs` (" +
+                        "`id` TEXT NOT NULL, `profileId` TEXT NOT NULL, `localDate` TEXT NOT NULL, " +
+                        "`timestamp` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `amountMl` INTEGER NOT NULL, " +
+                        "`deletedAt` INTEGER, `lastModified` INTEGER NOT NULL, `isSynced` INTEGER, " +
+                        "`syncStatus` TEXT, PRIMARY KEY(`id`))"
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_water_logs_profileId_localDate` ON `water_logs` (`profileId`, `localDate`)")
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_water_logs_profileId_deletedAt` ON `water_logs` (`profileId`, `deletedAt`)")
+
+                database.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `food_portion_memory` (" +
+                        "`profileId` TEXT NOT NULL, `foodId` TEXT NOT NULL, `lastQuantity` REAL NOT NULL, " +
+                        "`lastUnit` TEXT NOT NULL, `lastPortionGrams` REAL NOT NULL, `useCount` INTEGER NOT NULL, " +
+                        "`lastUsedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `foodId`))"
+                )
+                database.execSQL("CREATE INDEX IF NOT EXISTS `index_food_portion_memory_profileId_lastUsedAt` ON `food_portion_memory` (`profileId`, `lastUsedAt`)")
+            }
+        }
+
         fun getDatabase(context: Context): JournalDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -484,7 +566,8 @@ abstract class JournalDatabase : RoomDatabase() {
                     MIGRATION_18_19,
                     MIGRATION_19_20,
                     MIGRATION_20_21,
-                    MIGRATION_21_22
+                    MIGRATION_21_22,
+                    MIGRATION_22_23
                 ).build()
                 INSTANCE = instance
                 instance

@@ -55,7 +55,11 @@ class BackupWriter(
             EntityFile.DELETED_ENTRIES,
             EntityFile.ENTRY_TAGS,
             EntityFile.WORKOUTS,
-            EntityFile.PRESETS
+            EntityFile.PRESETS,
+            EntityFile.FOOD_CATALOG,
+            EntityFile.MEAL_LOGS,
+            EntityFile.WATER_LOGS,
+            EntityFile.FOOD_PORTION_MEMORY
         )
 
         val manifest = BackupManifest(
@@ -75,6 +79,10 @@ class BackupWriter(
         writeJsonEntry(zip, EntityFile.ENTRY_TAGS, data.entryTags)
         writeJsonEntry(zip, EntityFile.WORKOUTS, data.workoutSessions)
         writeJsonEntry(zip, EntityFile.PRESETS, data.presets)
+        writeJsonEntry(zip, EntityFile.FOOD_CATALOG, data.foodCatalog)
+        writeJsonEntry(zip, EntityFile.MEAL_LOGS, data.mealLogs)
+        writeJsonEntry(zip, EntityFile.WATER_LOGS, data.waterLogs)
+        writeJsonEntry(zip, EntityFile.FOOD_PORTION_MEMORY, data.foodPortionMemories)
 
         for ((entryName, sourceFile) in mediaFiles) {
             writeMediaEntry(zip, entryName, sourceFile)
@@ -120,5 +128,9 @@ class BackupWriter(
         const val ENTRY_TAGS = "entry_tags.json"
         const val WORKOUTS = "workouts.json"
         const val PRESETS = "presets.json"
+        const val FOOD_CATALOG = "food_catalog.json"
+        const val MEAL_LOGS = "meal_logs.json"
+        const val WATER_LOGS = "water_logs.json"
+        const val FOOD_PORTION_MEMORY = "food_portion_memory.json"
     }
 }

@@ -48,7 +48,7 @@ class EnumLabelResTest {
     @Test
     fun taxonomyLabelRes_areDistinct() {
         val ids = labelResIds()
-        assertEquals(32, ids.size)
+        assertEquals(33, ids.size)
         assertEquals(
             "labelRes keys must be distinct across taxonomy enums, duplicates: " +
                 ids.groupingBy { it }.eachCount().filter { it.value > 1 },

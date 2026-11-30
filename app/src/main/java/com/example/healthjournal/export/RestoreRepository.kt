@@ -3,8 +3,10 @@ package com.example.healthjournal.export
 import androidx.room.withTransaction
 import com.example.healthjournal.data.local.AttachmentData
 import com.example.healthjournal.data.local.EntryTagCrossRef
+import com.example.healthjournal.data.local.FoodCatalogSeeder
 import com.example.healthjournal.data.local.JournalDatabase
 import com.example.healthjournal.data.local.JournalEntry
+import com.example.healthjournal.data.local.MealLogEntry
 import com.example.healthjournal.data.local.ProfileEntity
 import com.example.healthjournal.data.local.ProfileRelationship
 import com.example.healthjournal.data.local.SELF_PROFILE_ID
@@ -21,11 +23,14 @@ data class RestoreResult(
     val mediaFileCount: Int,
     val workoutCount: Int = 0,
     val presetCount: Int = 0,
-    val profileCount: Int = 1
+    val profileCount: Int = 1,
+    val mealLogCount: Int = 0,
+    val waterLogCount: Int = 0,
+    val customFoodCount: Int = 0
 ) {
     val totalRecords: Int
         get() = journalEntryCount + bodyMeasurementCount + goalCount + deletedEntryCount + tagCount +
-            workoutCount + presetCount
+            workoutCount + presetCount + mealLogCount + waterLogCount + customFoodCount
 }
 
 /**
@@ -68,8 +73,24 @@ class RestoreRepository(
         } else {
             data.journalEntries.map { it.copy(profileId = SELF_PROFILE_ID).also { copy -> copy.tags = it.tags } }
         }
-        val (remappedEntries, mediaCount, copiedFiles) = reimportMedia(normalizedEntries, mediaStagingDir)
-        val dataToWrite = data.copy(journalEntries = remappedEntries)
+        val (remappedEntries, journalMediaCount, copiedJournalFiles) = reimportMedia(normalizedEntries, mediaStagingDir)
+        val normalizedMeals = if (isMultiProfileV2) {
+            data.mealLogs.map { m ->
+                val pid = m.profileId.ifBlank { SELF_PROFILE_ID }
+                if (m.profileId == pid) m else m.copy(profileId = pid)
+            }
+        } else {
+            data.mealLogs.map { it.copy(profileId = SELF_PROFILE_ID) }
+        }
+        val (remappedMeals, mealMediaCount, copiedMealFiles) = reimportMealMedia(normalizedMeals, mediaStagingDir)
+        val mediaCount = journalMediaCount + mealMediaCount
+        val copiedFiles = copiedJournalFiles + copiedMealFiles
+        val customFoodsToRestore = data.foodCatalog.filter { it.isUserAdded }
+        val dataToWrite = data.copy(
+            journalEntries = remappedEntries,
+            mealLogs = remappedMeals,
+            foodCatalog = customFoodsToRestore
+        )
         val canonicalTags = dataToWrite.entryTags
             .groupBy { it.entryId }
             .flatMap { (entryId, refs) ->
@@ -91,6 +112,10 @@ class RestoreRepository(
                 val personalCardDao = db.personalCardDao()
                 val workoutDao = db.workoutSessionDao()
                 val presetDao = db.workoutPresetDao()
+                val foodCatalogDao = runCatching { db.foodCatalogDao() }.getOrNull()
+                val mealLogDao = runCatching { db.mealLogDao() }.getOrNull()
+                val waterLogDao = runCatching { db.waterLogDao() }.getOrNull()
+                val portionMemoryDao = runCatching { db.foodPortionMemoryDao() }.getOrNull()
 
                 if (!isMultiProfileV2) {
                     // A v1 backup has no profile ownership: restore it into Self
@@ -104,6 +129,9 @@ class RestoreRepository(
                     personalCardDao.clearAll(SELF_PROFILE_ID)
                     workoutDao.clearAll(SELF_PROFILE_ID)
                     presetDao.clearAll(SELF_PROFILE_ID)
+                    mealLogDao?.clearAll(SELF_PROFILE_ID)
+                    waterLogDao?.clearAll(SELF_PROFILE_ID)
+                    portionMemoryDao?.clearAll(SELF_PROFILE_ID)
 
                     journalDao.insertAll(dataToWrite.journalEntries.map { it.copy(profileId = SELF_PROFILE_ID) })
                     journalDao.insertAllDeletedEntries(dataToWrite.deletedEntries.map { it.copy(profileId = SELF_PROFILE_ID) })
@@ -115,6 +143,9 @@ class RestoreRepository(
                     }
                     workoutDao.insertAll(dataToWrite.workoutSessions.map { it.copy(profileId = SELF_PROFILE_ID) })
                     presetDao.insertAll(dataToWrite.presets.map { it.copy(profileId = SELF_PROFILE_ID) })
+                    mealLogDao?.insertAll(dataToWrite.mealLogs.map { it.copy(profileId = SELF_PROFILE_ID) })
+                    waterLogDao?.insertAll(dataToWrite.waterLogs.map { it.copy(profileId = SELF_PROFILE_ID) })
+                    portionMemoryDao?.insertAll(dataToWrite.foodPortionMemories.map { it.copy(profileId = SELF_PROFILE_ID) })
                 } else {
                     val profileDao = runCatching { db.profileDao() }.getOrNull()
                     val existingIds = runCatching { profileDao?.getAll()?.map { it.id }.orEmpty() }
@@ -150,6 +181,9 @@ class RestoreRepository(
                             dataToWrite.personalCards.map { it.profileId } +
                             dataToWrite.workoutSessions.map { it.profileId } +
                             dataToWrite.presets.map { it.profileId } +
+                            dataToWrite.mealLogs.map { it.profileId } +
+                            dataToWrite.waterLogs.map { it.profileId } +
+                            dataToWrite.foodPortionMemories.map { it.profileId } +
                             SELF_PROFILE_ID
                         ).filter { it.isNotBlank() }.toSet()
 
@@ -163,6 +197,9 @@ class RestoreRepository(
                         personalCardDao.clearAll(pid)
                         workoutDao.clearAll(pid)
                         presetDao.clearAll(pid)
+                        mealLogDao?.clearAll(pid)
+                        waterLogDao?.clearAll(pid)
+                        portionMemoryDao?.clearAll(pid)
                     }
 
                     if (profileDao != null) {
@@ -213,6 +250,32 @@ class RestoreRepository(
                             if (it.profileId == pid) it else it.copy(profileId = pid)
                         }
                     )
+                    mealLogDao?.insertAll(
+                        dataToWrite.mealLogs.map {
+                            val pid = it.profileId.ifBlank { SELF_PROFILE_ID }
+                            if (it.profileId == pid) it else it.copy(profileId = pid)
+                        }
+                    )
+                    waterLogDao?.insertAll(
+                        dataToWrite.waterLogs.map {
+                            val pid = it.profileId.ifBlank { SELF_PROFILE_ID }
+                            if (it.profileId == pid) it else it.copy(profileId = pid)
+                        }
+                    )
+                    portionMemoryDao?.insertAll(
+                        dataToWrite.foodPortionMemories.map {
+                            val pid = it.profileId.ifBlank { SELF_PROFILE_ID }
+                            if (it.profileId == pid) it else it.copy(profileId = pid)
+                        }
+                    )
+                }
+
+                if (foodCatalogDao != null) {
+                    foodCatalogDao.clearAllUserAdded()
+                    if (dataToWrite.foodCatalog.isNotEmpty()) {
+                        foodCatalogDao.insertAll(dataToWrite.foodCatalog)
+                    }
+                    FoodCatalogSeeder.seed(foodCatalogDao)
                 }
             }
         } catch (e: Exception) {
@@ -229,7 +292,10 @@ class RestoreRepository(
             mediaFileCount = mediaCount,
             workoutCount = data.workoutSessions.size,
             presetCount = data.presets.size,
-            profileCount = restoredProfileCount
+            profileCount = restoredProfileCount,
+            mealLogCount = data.mealLogs.size,
+            waterLogCount = data.waterLogs.size,
+            customFoodCount = customFoodsToRestore.size
         )
     }
 
@@ -295,6 +361,36 @@ class RestoreRepository(
             } ?: emptyList()
 
             entry.copy(photo_urls = newPhotos, attachments = newAttachments)
+        }
+        return Triple(remapped, mediaCount, copiedFiles)
+    }
+
+    private fun reimportMealMedia(
+        meals: List<MealLogEntry>,
+        stagingDir: File?
+    ): Triple<List<MealLogEntry>, Int, List<File>> {
+        if (stagingDir == null) return Triple(meals, 0, emptyList())
+        val basePhotosDir = File(filesDir, "photos").apply { mkdirs() }
+        var mediaCount = 0
+        val copiedFiles = mutableListOf<File>()
+
+        val remapped = meals.map { meal ->
+            val profileId = meal.profileId.ifBlank { SELF_PROFILE_ID }
+            val photosDir = if (profileId == SELF_PROFILE_ID) {
+                basePhotosDir
+            } else {
+                File(basePhotosDir, profileId).apply { mkdirs() }
+            }
+            val newPhotos = meal.photoUrls.map { url ->
+                val filename = url.substringAfterLast('/')
+                val dest = File(photosDir, filename)
+                if (copyFromStaging(stagingDir, profileId, filename, dest)) {
+                    mediaCount++
+                    copiedFiles.add(dest)
+                }
+                "file://" + dest.absolutePath
+            }
+            meal.copy(photoUrls = newPhotos)
         }
         return Triple(remapped, mediaCount, copiedFiles)
     }

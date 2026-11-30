@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -39,6 +40,7 @@ fun MoreScreen(
     onOpenSettings: () -> Unit,
     onOpenExport: () -> Unit,
     onOpenPresets: () -> Unit,
+    onOpenEatDiary: () -> Unit = {},
     profileSwitcher: @Composable (enabled: Boolean, onSwitch: (String) -> Unit) -> Unit = { _, _ -> },
     onSwitchProfile: (String) -> Unit = {},
     bottomBar: @Composable () -> Unit = {}
@@ -83,6 +85,13 @@ fun MoreScreen(
                 icon = Icons.Default.FitnessCenter,
                 testTag = "more_item_presets",
                 onClick = onOpenPresets
+            )
+            HorizontalDivider()
+            MoreDestinationRow(
+                title = stringResource(R.string.main_tile_eat_diary),
+                icon = Icons.Default.Restaurant,
+                testTag = "more_item_eat_diary",
+                onClick = onOpenEatDiary
             )
             HorizontalDivider()
             MoreDestinationRow(

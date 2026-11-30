@@ -7,8 +7,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.healthjournal.data.JournalRepository
 import com.example.healthjournal.data.ProfileRepository
+import com.example.healthjournal.data.local.MealLogDao
 import com.example.healthjournal.data.local.ProfileEntity
 import com.example.healthjournal.data.local.SELF_PROFILE_ID
+import com.example.healthjournal.data.local.WaterLogDao
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +31,9 @@ class ExportViewModel(
     application: Application,
     private val repository: JournalRepository,
     fullBackupUseCase: FullBackupUseCase,
-    private val profileRepository: ProfileRepository? = null
+    private val profileRepository: ProfileRepository? = null,
+    mealLogDao: MealLogDao? = null,
+    waterLogDao: WaterLogDao? = null
 ) : AndroidViewModel(application) {
 
     private val _exportState = MutableStateFlow<ExportState>(ExportState.Idle)
@@ -48,7 +52,14 @@ class ExportViewModel(
 
     private val exportsDir = File(application.cacheDir, "exports")
     private val imageResizer = ImageResizer(application)
-    private val pdfExportUseCase = PdfExportUseCase(application, repository, exportsDir, imageResizer)
+    private val pdfExportUseCase = PdfExportUseCase(
+        context = application,
+        repository = repository,
+        exportsDir = exportsDir,
+        imageResizer = imageResizer,
+        mealLogDao = mealLogDao,
+        waterLogDao = waterLogDao
+    )
     private val fullBackupUseCase = fullBackupUseCase
     private val exportService = ExportServiceImpl(application.cacheDir)
 

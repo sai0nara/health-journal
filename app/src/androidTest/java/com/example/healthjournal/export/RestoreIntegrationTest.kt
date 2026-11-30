@@ -4,16 +4,24 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.example.healthjournal.data.GoalsRepository
 import com.example.healthjournal.data.local.BodyMeasurementEntry
 import com.example.healthjournal.data.local.DeletedEntry
 import com.example.healthjournal.data.local.EntryTagCrossRef
+import com.example.healthjournal.data.local.FoodCatalogItem
+import com.example.healthjournal.data.local.FoodCatalogSeeder
+import com.example.healthjournal.data.local.FoodPortionMemory
 import com.example.healthjournal.data.local.GoalEntity
 import com.example.healthjournal.data.local.JournalDatabase
 import com.example.healthjournal.data.local.JournalEntry
+import com.example.healthjournal.data.local.MealLogEntry
 import com.example.healthjournal.data.local.ProfileEntity
 import com.example.healthjournal.data.local.SELF_PROFILE_ID
 import com.example.healthjournal.data.local.PersonalCard
+import com.example.healthjournal.data.local.WaterLogEntry
 import com.example.healthjournal.data.local.WorkoutPreset
+import com.example.healthjournal.domain.MealSlot
+import com.example.healthjournal.domain.PortionUnit
 import com.google.gson.Gson
 import java.io.File
 import java.io.FileOutputStream
@@ -294,5 +302,92 @@ class RestoreIntegrationTest {
             listOf(EntryTagCrossRef("e-new", "fresh_tag")),
             journalDao.getAllTags(SELF_PROFILE_ID)
         )
+    }
+
+    @Test
+    fun restore_roundTripsEatDiaryEntitiesAndRemapsMealPhotos() = runBlocking {
+        val mealPhotoSource = File(filesDir, "src_meal.jpg").apply { writeBytes(byteArrayOf(9, 8, 7)) }
+        val customFood = FoodCatalogItem(
+            id = "cf-it-1",
+            name = "Custom Muesli",
+            barcode = "1234567890128",
+            kcalPer100g = 380.0,
+            proteinPer100g = 11.0,
+            carbsPer100g = 62.0,
+            fatPer100g = 8.0,
+            isUserAdded = true
+        )
+        val selfMeal = MealLogEntry(
+            id = "meal-it-self",
+            profileId = SELF_PROFILE_ID,
+            localDate = "2026-11-30",
+            timestamp = 10_000L,
+            mealSlot = MealSlot.BREAKFAST.name,
+            foodId = "cf-it-1",
+            foodNameSnapshot = "Custom Muesli",
+            portionGrams = 100.0,
+            kcal = 380.0,
+            proteinG = 11.0,
+            carbsG = 62.0,
+            fatG = 8.0,
+            photoUrls = listOf("file:///old/device/photos/src_meal.jpg")
+        )
+        val sibWater = WaterLogEntry(
+            id = "water-it-sib",
+            profileId = "sib-eat",
+            localDate = "2026-11-30",
+            timestamp = 12_000L,
+            amountMl = 500
+        )
+        val memory = FoodPortionMemory(
+            profileId = SELF_PROFILE_ID,
+            foodId = "cf-it-1",
+            lastQuantity = 100.0,
+            lastUnit = PortionUnit.GRAMS.name,
+            lastPortionGrams = 100.0
+        )
+        val goals = listOf(
+            GoalEntity(GoalsRepository.CALORIES_DAILY_TARGET_KCAL, 2300.0, lastModified = 5L, profileId = SELF_PROFILE_ID),
+            GoalEntity(GoalsRepository.WATER_DAILY_TARGET_ML, 2600.0, lastModified = 5L, profileId = "sib-eat")
+        )
+        val data = BackupData(
+            profiles = listOf(
+                ProfileEntity(SELF_PROFILE_ID, "Me", "SELF"),
+                ProfileEntity("sib-eat", "Sam", "SIBLING")
+            ),
+            goals = goals,
+            foodCatalog = listOf(customFood),
+            mealLogs = listOf(selfMeal),
+            waterLogs = listOf(sibWater),
+            foodPortionMemories = listOf(memory)
+        )
+        val target = File(filesDir, "eat_diary_it_${System.nanoTime()}.zip")
+        FileOutputStream(target).use { fos ->
+            ZipOutputStream(fos).use { zos ->
+                BackupWriter(Gson(), JournalDatabase.CURRENT_SCHEMA_VERSION).writeBackup(
+                    zos,
+                    data,
+                    listOf("media/src_meal.jpg" to mealPhotoSource)
+                )
+            }
+        }
+
+        val outcome = coordinator().run(target, passphrase = null)
+
+        assertTrue(outcome is RestoreCoordinator.Outcome.Success)
+        val result = (outcome as RestoreCoordinator.Outcome.Success).result
+        assertEquals(1, result.mealLogCount)
+        assertEquals(1, result.waterLogCount)
+        assertEquals(1, result.customFoodCount)
+
+        val restoredPhoto = File(filesDir, "photos/src_meal.jpg")
+        assertTrue(restoredPhoto.exists())
+        val restoredMeals = db.mealLogDao().getAllForProfile(SELF_PROFILE_ID)
+        assertEquals(1, restoredMeals.size)
+        assertEquals(listOf("file://${restoredPhoto.absolutePath}"), restoredMeals.single().photoUrls)
+        assertEquals(listOf(500), db.waterLogDao().getAllForProfile("sib-eat").map { it.amountMl })
+        assertEquals("Custom Muesli", db.foodCatalogDao().getById("cf-it-1")?.name)
+        assertTrue("Built-in staples should be seeded after restore", db.foodCatalogDao().countAll() > 1)
+        assertEquals(100.0, db.foodPortionMemoryDao().get(SELF_PROFILE_ID, "cf-it-1")!!.lastPortionGrams, 0.01)
     }
 }
