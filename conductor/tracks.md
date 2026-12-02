@@ -96,7 +96,7 @@ This file tracks all major tracks for the project. Each track has its own detail
 
 ---
 
-- [~] **Track: GitHub Actions CI Pipeline (JDK 25 & Free-Tier Optimized)**
+- [x] **Track: GitHub Actions CI Pipeline (JDK 25 & Free-Tier Optimized)**
   *Link: [./tracks/github_ci_pipeline_20261202/](./tracks/github_ci_pipeline_20261202/)*
 
 
