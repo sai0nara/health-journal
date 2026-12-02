@@ -11,7 +11,9 @@ Last updated: 2026-12-02
 
 ## Features
 
-- `Docs/prd/github-ci-pipeline.md` — planned
+- `Docs/prd/github-ci-pipeline.md` — PRD
+- `Docs/psd/github-ci-pipeline.md` — PSD
+- `Docs/tests/github-ci-pipeline.md` — tests
 - `Docs/prd/eat-diary.md` — PRD
 - `Docs/psd/eat-diary.md` — PSD
 - `Docs/tests/eat-diary.md` — tests

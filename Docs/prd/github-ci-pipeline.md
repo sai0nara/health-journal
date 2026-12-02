@@ -4,8 +4,6 @@
 
 Last updated: 2026-12-02
 
-> **Status: PLANNED.** This PRD defines the requirements and resource guardrails for the repository's GitHub Actions Continuous Integration pipeline before `.github/workflows/` is created (tracked in `conductor/tracks/github_ci_pipeline_20261202/`). The product specification (`Docs/psd/github-ci-pipeline.md`) and verification scenarios (`Docs/tests/github-ci-pipeline.md`) will be added when the feature ships.
-
 ## Overview
 
 Today, all verification for Health Journal — wiki and product-doc linting (`wiki/lint.py`), Android static analysis, JVM unit tests (`:app:testDebugUnitTest`), distribution builds (`:app:assembleDist` in `app/build.gradle.kts`), and Compose/Room instrumented tests — must be run manually on a developer workstation. Nothing blocks a pull request (`feat/<topic>` → `main`) when unit tests regress, R8 shrinking fails on the `dist` build type, or `Docs/` / `wiki/` citations drift out of sync.
@@ -88,13 +86,16 @@ This feature introduces a fast, cost-bounded GitHub Actions CI pipeline modeled 
 
 ## Cross-references
 
-- `Docs/psd/github-ci-pipeline.md` — the technical specification (added when the feature is built).
-- `Docs/tests/github-ci-pipeline.md` — the verification test cases (added when the feature is built).
+- `Docs/psd/github-ci-pipeline.md` — the technical specification that implements these requirements.
+- `Docs/tests/github-ci-pipeline.md` — the verification test cases that cover them.
 - [[unit-tests]] — the JVM and MockK unit test suite executed on every code PR.
 
 ## Sources
 
-- `app/build.gradle.kts` — owns Java toolchain/target config (updated to JDK 25 toolchain with compatible Android/Kotlin bytecode targets), the `dist` minified build type, `buildTimestamp()`, and the `-PcomposeRunner=true` instrumentation guard.
+- `.github/workflows/ci.yml` — defines the 3-job GitHub Actions workflow (`docs-and-wiki`, `changes`, `android-check`).
+- `.github/ci-gradle.properties` — defines runner-scoped Gradle daemon, caching, and JVM heap settings.
+- `app/build.gradle.kts` — owns JDK 25 `java.toolchain`, `JVM_21` bytecode target, the `dist` minified build type, `-PincludeTimestamp` gating, and the `-PcomposeRunner=true` instrumentation guard.
+- `app/src/main/java/com/example/healthjournal/export/RestoreViewModel.kt` — guards `resolveCacheDir` against null/throwing relaxed-mock `File.path` on JDK 25.
 - `build.gradle.kts` — owns root Android Gradle Plugin, Kotlin Compose, and KSP plugin versions.
 - `gradle/wrapper/gradle-wrapper.properties` — owns the Gradle distribution version supporting execution on JDK 25.
 - `settings.gradle.kts` — owns Gradle plugin/dependency repositories and module inclusion.
@@ -103,4 +104,7 @@ This feature introduces a fast, cost-bounded GitHub Actions CI pipeline modeled 
 - `wiki/lint.py` — deterministic vault and `Docs/` linter enforced by the fast CI gate.
 - `wiki/test_lint.py` — unit self-tests for the vault and docs linter.
 - `wiki/hooks/test_hooks.py` — self-tests for the repository's wiki hooks.
+- `wiki/test_ci_workflow.py` — contract tests verifying CI workflow and Gradle property invariants.
 - `Docs/index.md` — feature documentation catalog checked for completeness by the lint job.
+- `Docs/psd/github-ci-pipeline.md` — technical specification.
+- `Docs/tests/github-ci-pipeline.md` — verification test cases.
