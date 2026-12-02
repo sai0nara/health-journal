@@ -116,6 +116,7 @@ def test_ci_workflow_contract():
 
     # Job 2: changes
     changes_job = _extract_job_block(wf, "changes")
+    check("changes job runs only on pull_request", "if: github.event_name == 'pull_request'" in changes_job)
     check("changes job present on ubuntu-latest", "runs-on: ubuntu-latest" in changes_job)
     m_chg_to = re.search(r"timeout-minutes:\s*(\d+)", changes_job)
     check("changes timeout-minutes <= 5", bool(m_chg_to) and int(m_chg_to.group(1)) <= 5)
@@ -141,8 +142,9 @@ def test_ci_workflow_contract():
     m_and_to = re.search(r"timeout-minutes:\s*(\d+)", android_job)
     check("android-check timeout-minutes <= 25", bool(m_and_to) and int(m_and_to.group(1)) <= 25)
     check(
-        "android-check skips docs-only PRs",
-        "if: github.event_name != 'pull_request' || needs.changes.outputs.android == 'true'" in android_job,
+        "android-check skips docs-only PRs and runs when changes is skipped",
+        "!failure() && !cancelled()" in android_job
+        and "(github.event_name != 'pull_request' || needs.changes.outputs.android == 'true')" in android_job,
     )
     check("android-check validates Gradle wrapper", "gradle/actions/wrapper-validation@v4" in android_job)
     check(

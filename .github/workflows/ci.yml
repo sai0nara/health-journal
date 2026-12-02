@@ -36,6 +36,7 @@ jobs:
   # Detect whether Android build/CI inputs changed on pull requests
   changes:
     name: Detect Code Changes
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -63,7 +64,9 @@ jobs:
   android-check:
     name: Build, Lint & Unit Tests
     needs: changes
-    if: github.event_name != 'pull_request' || needs.changes.outputs.android == 'true'
+    if: |
+      !failure() && !cancelled() &&
+      (github.event_name != 'pull_request' || needs.changes.outputs.android == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:

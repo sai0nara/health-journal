@@ -6,10 +6,11 @@ plugins {
 
 import java.text.SimpleDateFormat
 import java.util.Date
+import java.util.Locale
 
 val includeBuildTimestamp = (project.findProperty("includeTimestamp") as? String) == "true"
 val resolvedBuildTimestamp: String = if (includeBuildTimestamp) {
-    SimpleDateFormat("yyyyMMdd-HHmm").format(Date())
+    SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
 } else {
     "dev"
 }
