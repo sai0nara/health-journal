@@ -711,7 +711,7 @@ class EatDiaryViewModel(
         }
 
         val targetSlot = slot ?: MealSlot.fromStored(existing.mealSlot)
-        val newLocalDate = LocalDate.ofInstant(Instant.ofEpochMilli(timestampEpochMs), zoneId).toString()
+        val newLocalDate = Instant.ofEpochMilli(timestampEpochMs).atZone(zoneId).toLocalDate().toString()
 
         val updatedEntry = if (existing.foodId != null || portionGrams != null || (quantity != null && unit != null)) {
             val rawQty = quantity ?: portionGrams ?: formatTwoDp(existing.portionGrams)
@@ -1038,7 +1038,7 @@ class EatDiaryViewModel(
         pendingRecords.values.any { it.banner.kind == kind && it.banner.targetId == targetId }
 
     private fun currentToday(): LocalDate =
-        LocalDate.ofInstant(Instant.ofEpochMilli(now()), zoneId)
+        Instant.ofEpochMilli(now()).atZone(zoneId).toLocalDate()
 
     private fun formatTwoDp(value: Double): String =
         BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP).toPlainString()

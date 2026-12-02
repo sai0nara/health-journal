@@ -455,7 +455,7 @@ class EatDiaryRepository(
     }
 
     private fun toLocalDateString(epochMs: Long, zoneId: ZoneId): String =
-        LocalDate.ofInstant(Instant.ofEpochMilli(epochMs), zoneId).toString()
+        Instant.ofEpochMilli(epochMs).atZone(zoneId).toLocalDate().toString()
 
     companion object {
         const val CACHE_TTL_MS = 30L * 86_400_000L
