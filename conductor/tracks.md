@@ -94,4 +94,9 @@ This file tracks all major tracks for the project. Each track has its own detail
 - [x] **Track: Eat Diary (Nutrition, Barcode Catalog & Hydration Tracking)**
   *Link: [./tracks/eat_diary_20261127/](./tracks/eat_diary_20261127/)*
 
+---
+
+- [~] **Track: GitHub Actions CI Pipeline (JDK 25 & Free-Tier Optimized)**
+  *Link: [./tracks/github_ci_pipeline_20261202/](./tracks/github_ci_pipeline_20261202/)*
+
 
