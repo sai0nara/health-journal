@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.MonitorHeart
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -47,7 +48,8 @@ fun QuickLogBottomSheet(
     onLogVitals: () -> Unit,
     onStartWorkout: () -> Unit,
     onLogMeasurement: () -> Unit,
-    onNewJournalEntry: () -> Unit
+    onNewJournalEntry: () -> Unit,
+    onLogMeal: () -> Unit = {}
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -138,6 +140,16 @@ fun QuickLogBottomSheet(
                     .clickable {
                         onDismiss()
                         onLogMeasurement()
+                    }
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.today_quick_log_meal)) },
+                leadingContent = { Icon(Icons.Default.Restaurant, contentDescription = null) },
+                modifier = Modifier
+                    .testTag("quick_log_meal")
+                    .clickable {
+                        onDismiss()
+                        onLogMeal()
                     }
             )
             ListItem(

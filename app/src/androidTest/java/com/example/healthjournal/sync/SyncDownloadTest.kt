@@ -305,6 +305,7 @@ class SyncDownloadTest {
             val mock = mockk<DriveServiceHelper>()
             coEvery { mock.downloadJournalData() } returns null
             coEvery { mock.uploadJournalData(any()) } returns "journal_file_id"
+            coEvery { mock.downloadDataFile(any()) } returns null
             coEvery { mock.downloadDataFile(DriveServiceHelper.MEASUREMENTS_DATA_FILE) } returns null
             coEvery {
                 mock.downloadDataFile(DriveServiceHelper.MEASUREMENTS_TOMBSTONES_FILE)
@@ -365,6 +366,7 @@ class SyncDownloadTest {
             val mock = mockk<DriveServiceHelper>()
             coEvery { mock.downloadJournalData() } returns null
             coEvery { mock.uploadJournalData(any()) } returns "journal_file_id"
+            coEvery { mock.downloadDataFile(any()) } returns null
             coEvery { mock.downloadDataFile(DriveServiceHelper.MEASUREMENTS_DATA_FILE) } returns null
             coEvery {
                 mock.downloadDataFile(DriveServiceHelper.MEASUREMENTS_TOMBSTONES_FILE)
@@ -425,6 +427,7 @@ class SyncDownloadTest {
             val mock = mockk<DriveServiceHelper>()
             coEvery { mock.downloadJournalData() } returns null
             coEvery { mock.uploadJournalData(any()) } returns "journal_file_id"
+            coEvery { mock.downloadDataFile(any()) } returns null
             coEvery { mock.downloadDataFile(DriveServiceHelper.MEASUREMENTS_DATA_FILE) } returns cloudJson
             coEvery {
                 mock.downloadDataFile(DriveServiceHelper.MEASUREMENTS_TOMBSTONES_FILE)

@@ -19,11 +19,14 @@ import com.example.healthjournal.data.ProfileRepository
 import com.example.healthjournal.data.RoomProfileDataEraser
 import com.example.healthjournal.data.SharedPreferencesActiveProfileStore
 import com.example.healthjournal.data.local.DeletedEntry
+import com.example.healthjournal.data.local.FoodCatalogDao
 import com.example.healthjournal.data.local.JournalDatabase
+import com.example.healthjournal.data.local.MealLogDao
 import com.example.healthjournal.data.local.ProfileDao
 import com.example.healthjournal.data.local.ProfileDeletionDao
 import com.example.healthjournal.data.local.ProfileEntity
 import com.example.healthjournal.data.local.SELF_PROFILE_ID
+import com.example.healthjournal.data.local.WaterLogDao
 import com.example.healthjournal.data.local.WorkoutPresetDao
 import com.google.api.client.googleapis.json.GoogleJsonResponseException
 import com.google.api.client.http.javanet.NetHttpTransport
@@ -97,6 +100,11 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
             val orderedProfiles = syncedProfiles.sortedWith(
                 compareBy({ it.id != SELF_PROFILE_ID }, { it.id })
             )
+
+            // Sync user custom foods catalog globally once before profile loops
+            if (!syncCustomFoods(database.foodCatalogDao(), driveHelper)) {
+                return Result.retry()
+            }
 
             for (profile in orderedProfiles) {
                 val profileId = profile.id
@@ -354,6 +362,20 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
                     return Result.retry()
                 }
 
+                // ============ Eat Diary meals & water sync ============
+                Log.d("SyncWorker", "Syncing Eat Diary meals and water...")
+                if (
+                    !syncEatDiaryForProfile(
+                        profileId = profileId,
+                        mealLogDao = database.mealLogDao(),
+                        waterLogDao = database.waterLogDao(),
+                        filesDir = applicationContext.filesDir,
+                        driveHelper = driveHelper
+                    )
+                ) {
+                    return Result.retry()
+                }
+
                 // 7. Purge expired tombstones for this profile after all pipelines finish
                 repository.clearDeletedEntries(profileId)
             }
@@ -517,6 +539,120 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
             )
             if (uploadedId == null) {
                 runCatching { Log.e("SyncWorker", "Workout presets upload failed.") }
+                return false
+            }
+            return true
+        }
+
+        /** Synchronizes user-added custom catalog foods and tombstones via LWW merge. */
+        suspend fun syncCustomFoods(
+            foodCatalogDao: FoodCatalogDao,
+            driveHelper: DriveServiceHelper
+        ): Boolean {
+            val cloudJson = driveHelper.downloadDataFile(DriveServiceHelper.CUSTOM_FOODS_FILE)
+            val cloudFoods = CustomFoodSyncPayload.fromJson(cloudJson)
+            val localFoods = foodCatalogDao.getAllUserAdded()
+            val merged = SyncMerge.mergeCustomFoods(cloudFoods, localFoods)
+            val synced = merged.map { it.copy(isUserAdded = true, isSynced = true, syncStatus = "SYNCED") }
+            if (synced.isNotEmpty()) {
+                foodCatalogDao.insertAll(synced)
+            }
+            val uploadedId = driveHelper.uploadDataFile(
+                DriveServiceHelper.CUSTOM_FOODS_FILE,
+                CustomFoodSyncPayload.toJson(synced)
+            )
+            if (uploadedId == null) {
+                runCatching { Log.e("SyncWorker", "Custom foods upload failed.") }
+                return false
+            }
+            return true
+        }
+
+        /**
+         * Synchronizes [MealLogEntry] (plus meal photo files) and [WaterLogEntry]
+         * rows for [profileId] with inline tombstones (`deletedAt != null`).
+         */
+        suspend fun syncEatDiaryForProfile(
+            profileId: String,
+            mealLogDao: MealLogDao,
+            waterLogDao: WaterLogDao,
+            filesDir: java.io.File,
+            driveHelper: DriveServiceHelper
+        ): Boolean {
+            val mealsFile = DriveServiceHelper.mealLogsFileName(profileId)
+            val photosDir = java.io.File(filesDir, "photos")
+            val cloudMealsRaw = MealLogSyncPayload.fromJson(
+                driveHelper.downloadDataFile(mealsFile),
+                defaultProfileId = profileId
+            ).filter { it.profileId == profileId }
+
+            val remappedCloudMeals = cloudMealsRaw.map { meal ->
+                val remappedPhotos = if (meal.deletedAt == null) {
+                    meal.photoUrls.mapNotNull { rawUrl ->
+                        val filename = rawUrl.substringAfterLast('/').takeIf { it.isNotBlank() }
+                            ?: return@mapNotNull null
+                        val localFile = java.io.File(photosDir, filename)
+                        if (!localFile.exists()) {
+                            driveHelper.findFileByName(filename)?.let { driveFileId ->
+                                driveHelper.downloadFile(driveFileId, localFile)
+                            }
+                        }
+                        localFile.toURI().toString()
+                    }
+                } else {
+                    meal.photoUrls
+                }
+                meal.copy(profileId = profileId, photoUrls = remappedPhotos)
+            }
+
+            val localMeals = mealLogDao.getAllForProfile(profileId)
+            val mergedMeals = SyncMerge.mergeMealLogs(remappedCloudMeals, localMeals)
+                .map { it.copy(profileId = profileId, isSynced = true, syncStatus = "SYNCED") }
+            if (mergedMeals.isNotEmpty()) {
+                mealLogDao.insertAll(mergedMeals)
+            }
+
+            mergedMeals.filter { it.deletedAt == null }.forEach { meal ->
+                meal.photoUrls.forEach { urlString ->
+                    val localPath = if (urlString.startsWith("file://")) {
+                        runCatching { java.net.URI(urlString).path }.getOrNull()
+                            ?: urlString.removePrefix("file://")
+                    } else {
+                        urlString
+                    }
+                    val localFile = java.io.File(localPath)
+                    if (localFile.isFile) {
+                        driveHelper.uploadFile(localFile, "image/jpeg")
+                    }
+                }
+            }
+
+            val uploadedMealsId = driveHelper.uploadDataFile(
+                mealsFile,
+                MealLogSyncPayload.toJson(mergedMeals)
+            )
+            if (uploadedMealsId == null) {
+                runCatching { Log.e("SyncWorker", "Meal logs upload failed.") }
+                return false
+            }
+
+            val watersFile = DriveServiceHelper.waterLogsFileName(profileId)
+            val cloudWater = WaterLogSyncPayload.fromJson(
+                driveHelper.downloadDataFile(watersFile),
+                defaultProfileId = profileId
+            ).filter { it.profileId == profileId }
+            val localWater = waterLogDao.getAllForProfile(profileId)
+            val mergedWater = SyncMerge.mergeWaterLogs(cloudWater, localWater)
+                .map { it.copy(profileId = profileId, isSynced = true, syncStatus = "SYNCED") }
+            if (mergedWater.isNotEmpty()) {
+                waterLogDao.insertAll(mergedWater)
+            }
+            val uploadedWaterId = driveHelper.uploadDataFile(
+                watersFile,
+                WaterLogSyncPayload.toJson(mergedWater)
+            )
+            if (uploadedWaterId == null) {
+                runCatching { Log.e("SyncWorker", "Water logs upload failed.") }
                 return false
             }
             return true

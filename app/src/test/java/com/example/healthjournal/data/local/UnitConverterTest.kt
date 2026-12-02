@@ -184,4 +184,30 @@ class UnitConverterTest {
 
         assertEquals(98.6, fahrenheit, 0.1)
     }
+
+    @Test
+    fun `grams and ounces conversions follow exact US factor`() {
+        assertEquals(0.28, UnitConverter.ouncesToGrams(0.01), 0.001)
+        assertEquals(0.28349523125, UnitConverter.ouncesToGramsExact(0.01), 1e-9)
+        assertEquals(113.40, UnitConverter.ouncesToGrams(4.00), 0.001)
+        assertEquals(4999.72, UnitConverter.ouncesToGrams(176.36), 0.001)
+        assertTrue(UnitConverter.ouncesToGramsExact(176.37) > 5000.0)
+        assertEquals(0.01, UnitConverter.gramsToOunces(0.28), 0.001)
+        assertEquals(3.53, UnitConverter.gramsToOunces(100.0), 0.001)
+        assertEquals(176.36, UnitConverter.gramsToOunces(4999.72), 0.001)
+    }
+
+    @Test
+    fun `ml and fl oz conversions follow exact US factor`() {
+        assertEquals(237, UnitConverter.flOzToMl(8.0))
+        assertEquals(355, UnitConverter.flOzToMl(12.0))
+        assertEquals(473, UnitConverter.flOzToMl(16.0))
+        assertEquals(5000, UnitConverter.flOzToMl(169.07))
+        assertEquals(5001, UnitConverter.flOzToMl(169.09))
+        assertEquals(15000, UnitConverter.flOzToMl(507.21))
+        assertEquals(15001, UnitConverter.flOzToMl(507.23))
+        assertEquals(68.1, UnitConverter.mlToFlOz(2015), 0.01)
+        assertEquals(169.07, UnitConverter.mlToFlOzTwoDecimals(5000), 0.001)
+        assertEquals(507.21, UnitConverter.mlToFlOzTwoDecimals(15000), 0.001)
+    }
 }

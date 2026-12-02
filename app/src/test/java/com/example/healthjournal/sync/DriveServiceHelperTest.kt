@@ -154,13 +154,31 @@ class DriveServiceHelperTest {
             DriveServiceHelper.presetsFileName("sib-1")
         )
         assertEquals(
+            DriveServiceHelper.MEAL_LOGS_FILE,
+            DriveServiceHelper.mealLogsFileName("self")
+        )
+        assertEquals(
+            "meal_logs_sib-1.json",
+            DriveServiceHelper.mealLogsFileName("sib-1")
+        )
+        assertEquals(
+            DriveServiceHelper.WATER_LOGS_FILE,
+            DriveServiceHelper.waterLogsFileName("self")
+        )
+        assertEquals(
+            "water_logs_sib-1.json",
+            DriveServiceHelper.waterLogsFileName("sib-1")
+        )
+        assertEquals(
             listOf(
                 "health_journal_data_sib-1.json",
                 "body_measurements_sib-1.json",
                 "body_measurements_goals_sib-1.json",
                 "body_measurements_tombstones_sib-1.json",
                 "personal_card_sib-1.json",
-                "workout_presets_sib-1.json"
+                "workout_presets_sib-1.json",
+                "meal_logs_sib-1.json",
+                "water_logs_sib-1.json"
             ),
             DriveServiceHelper.profileDataFileNames("sib-1")
         )

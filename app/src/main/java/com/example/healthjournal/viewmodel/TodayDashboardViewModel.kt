@@ -5,22 +5,33 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.healthjournal.data.ActiveProfileProvider
 import com.example.healthjournal.data.BodyMeasurementRepository
+import com.example.healthjournal.data.DailyNutritionGoals
+import com.example.healthjournal.data.EatDiaryRepository
 import com.example.healthjournal.data.GoalsRepository
 import com.example.healthjournal.data.JournalRepository
 import com.example.healthjournal.data.PresetRepository
 import com.example.healthjournal.data.WorkoutRepository
 import com.example.healthjournal.data.local.BodyMeasurementEntry
 import com.example.healthjournal.data.local.JournalEntry
+import com.example.healthjournal.data.local.MealLogEntry
 import com.example.healthjournal.data.local.SELF_PROFILE_ID
 import com.example.healthjournal.data.local.UnitConverter
 import com.example.healthjournal.data.local.UnitSystem
+import com.example.healthjournal.data.local.WaterLogEntry
 import com.example.healthjournal.data.local.WorkoutPreset
 import com.example.healthjournal.data.local.WorkoutSession
+import com.example.healthjournal.domain.MealSlot
+import com.example.healthjournal.domain.ValidateEatDiary
 import com.example.healthjournal.util.HtmlPlainText
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -61,8 +72,22 @@ enum class TodayActivityCategory {
     VITALS,
     WORKOUT,
     MEASUREMENT,
+    NUTRITION,
     JOURNAL
 }
+
+/** Summary state for the full-width Nutrition & Water card in Today's Overview. */
+data class TodayNutritionCardState(
+    val consumedKcal: Int = 0,
+    val targetKcal: Int = GoalsRepository.DEFAULT_CALORIES_DAILY_TARGET_KCAL,
+    val consumedProteinG: Double = 0.0,
+    val consumedCarbsG: Double = 0.0,
+    val consumedFatG: Double = 0.0,
+    val consumedWaterMl: Int = 0,
+    val targetWaterMl: Int = GoalsRepository.DEFAULT_WATER_DAILY_TARGET_ML,
+    val latestTimestampMillis: Long? = null,
+    val isEmptyState: Boolean = true
+)
 
 /** One row in the Recent Activity timeline (capped at 5 newest items). */
 data class TodayActivityItem(
@@ -73,7 +98,8 @@ data class TodayActivityItem(
     val isToday: Boolean,
     val isYesterday: Boolean,
     val formattedTime: String?,
-    val vitalTab: VitalMetricTab? = null
+    val vitalTab: VitalMetricTab? = null,
+    val nutritionDate: String? = null
 )
 
 data class TodayDashboardUiState(
@@ -82,6 +108,7 @@ data class TodayDashboardUiState(
     val vitalsSlides: List<TodayVitalSlide> = listOf(TodayVitalSlide(tab = VitalMetricTab.BLOOD_PRESSURE, isEmptyState = true)),
     val workoutsCard: TodayWorkoutsCardState = TodayWorkoutsCardState(),
     val measurementsCard: TodayMeasurementsCardState = TodayMeasurementsCardState(),
+    val nutritionCard: TodayNutritionCardState = TodayNutritionCardState(),
     val recentActivity: List<TodayActivityItem> = emptyList(),
     val quickLogPresets: List<WorkoutPreset> = emptyList(),
     val isLoading: Boolean = false
@@ -91,6 +118,7 @@ data class TodayDashboardUiState(
  * Aggregates active-profile metrics from Room repositories into glanceable
  * overview cards, sparklines, and a capped Recent Activity timeline.
  */
+@OptIn(ExperimentalCoroutinesApi::class)
 class TodayDashboardViewModel(
     journalRepository: JournalRepository,
     workoutRepository: WorkoutRepository,
@@ -101,8 +129,25 @@ class TodayDashboardViewModel(
     private val unitSystemFlow: StateFlow<UnitSystem>,
     private val zoneIdProvider: () -> ZoneId = { ZoneId.systemDefault() },
     private val nowMillisProvider: () -> Long = { System.currentTimeMillis() },
-    private val localeProvider: () -> Locale = { Locale.getDefault() }
+    private val localeProvider: () -> Locale = { Locale.getDefault() },
+    private val eatDiaryRepository: EatDiaryRepository? = null
 ) : ViewModel() {
+
+    private val nutritionDataFlow = if (eatDiaryRepository == null) {
+        flowOf(Triple(emptyList<MealLogEntry>(), emptyList<WaterLogEntry>(), DailyNutritionGoals()))
+    } else {
+        combine(
+            activeProfileProvider.activeProfileId
+                .flatMapLatest { eatDiaryRepository.observeMealsForDate(todayDateString()) }
+                .onStart { emit(emptyList()) },
+            activeProfileProvider.activeProfileId
+                .flatMapLatest { eatDiaryRepository.observeWaterForDate(todayDateString()) }
+                .onStart { emit(emptyList()) },
+            goalsRepository.dailyNutritionGoals.onStart { emit(DailyNutritionGoals()) }
+        ) { meals, waterEntries, nutritionGoals ->
+            Triple(meals, waterEntries, nutritionGoals)
+        }
+    }
 
     @Suppress("UNCHECKED_CAST")
     val uiState: StateFlow<TodayDashboardUiState> = combine(
@@ -113,7 +158,8 @@ class TodayDashboardViewModel(
         workoutRepository.completedSessions,
         measurementRepository.allEntries,
         goalsRepository.workoutWeeklyTarget,
-        presetRepository.presets
+        presetRepository.presets,
+        nutritionDataFlow
     ) { args ->
         val profileId = args[0] as String
         val unitSystem = args[1] as UnitSystem
@@ -123,6 +169,8 @@ class TodayDashboardViewModel(
         val measurements = args[5] as List<BodyMeasurementEntry>
         val weeklyTarget = args[6] as Int
         val presets = args[7] as List<WorkoutPreset>
+        val (todayMeals, todayWater, nutritionGoals) =
+            args[8] as Triple<List<MealLogEntry>, List<WaterLogEntry>, DailyNutritionGoals>
 
         buildUiState(
             profileId = profileId,
@@ -132,13 +180,40 @@ class TodayDashboardViewModel(
             sessions = sessions,
             measurements = measurements,
             weeklyTarget = weeklyTarget,
-            presets = presets
+            presets = presets,
+            todayMeals = todayMeals,
+            todayWater = todayWater,
+            nutritionGoals = nutritionGoals
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = TodayDashboardUiState(isLoading = true)
     )
+
+    private fun todayDateString(): String =
+        Instant.ofEpochMilli(nowMillisProvider()).atZone(zoneIdProvider()).toLocalDate().toString()
+
+    fun logQuickWaterToday() {
+        val repo = eatDiaryRepository ?: return
+        val amountMl = if (unitSystemFlow.value == UnitSystem.IMPERIAL) {
+            UnitConverter.flOzToMl(8.0)
+        } else {
+            250
+        }
+        viewModelScope.launch {
+            repo.logWater(
+                amountMl = amountMl,
+                timestampMs = nowMillisProvider(),
+                zoneId = zoneIdProvider()
+            )
+        }
+    }
+
+    fun currentMealSlot(): MealSlot {
+        val zdt = Instant.ofEpochMilli(nowMillisProvider()).atZone(zoneIdProvider())
+        return ValidateEatDiary.defaultSlotForHourMinute(zdt.hour, zdt.minute)
+    }
 
     private fun buildUiState(
         profileId: String,
@@ -148,7 +223,10 @@ class TodayDashboardViewModel(
         sessions: List<WorkoutSession>,
         measurements: List<BodyMeasurementEntry>,
         weeklyTarget: Int,
-        presets: List<WorkoutPreset>
+        presets: List<WorkoutPreset>,
+        todayMeals: List<MealLogEntry>,
+        todayWater: List<WaterLogEntry>,
+        nutritionGoals: DailyNutritionGoals
     ): TodayDashboardUiState {
         val zone = zoneIdProvider()
         val nowMillis = nowMillisProvider()
@@ -161,9 +239,29 @@ class TodayDashboardViewModel(
             vitalsSlides = buildVitalsSlides(vitals, unitSystem),
             workoutsCard = buildWorkoutsCard(sessions, weeklyTarget, weekStartMillis),
             measurementsCard = buildMeasurementsCard(measurements, unitSystem, weekStartMillis),
+            nutritionCard = buildNutritionCard(todayMeals, todayWater, nutritionGoals),
             recentActivity = buildRecentActivity(allEntries, sessions, measurements, unitSystem, today, zone),
             quickLogPresets = presets.sortedByDescending { it.lastModified }.take(MAX_QUICK_LOG_PRESETS),
             isLoading = false
+        )
+    }
+
+    private fun buildNutritionCard(
+        meals: List<MealLogEntry>,
+        waterEntries: List<WaterLogEntry>,
+        goals: DailyNutritionGoals
+    ): TodayNutritionCardState {
+        val latestTimestamp = (meals.map { it.timestamp } + waterEntries.map { it.timestamp }).maxOrNull()
+        return TodayNutritionCardState(
+            consumedKcal = meals.sumOf { it.kcal }.roundToInt(),
+            targetKcal = goals.calorieKcal,
+            consumedProteinG = meals.sumOf { it.proteinG },
+            consumedCarbsG = meals.sumOf { it.carbsG },
+            consumedFatG = meals.sumOf { it.fatG },
+            consumedWaterMl = waterEntries.sumOf { it.amountMl },
+            targetWaterMl = goals.waterMl,
+            latestTimestampMillis = latestTimestamp,
+            isEmptyState = meals.isEmpty() && waterEntries.isEmpty()
         )
     }
 
@@ -333,12 +431,21 @@ class TodayDashboardViewModel(
         val items = mutableListOf<TodayActivityItem>()
 
         allEntries.forEach { entry ->
-            val firstVitalTab = VitalMetricTab.entries.firstOrNull { entryHasMetric(entry, it) }
-            val category = if (firstVitalTab != null) TodayActivityCategory.VITALS else TodayActivityCategory.JOURNAL
-            val summary = if (firstVitalTab != null) {
-                formatVitalValues(entry, firstVitalTab, unitSystem).first
+            val nutritionDate = EatDiaryRepository.parseNutritionEntryDate(entry.entry_id)
+            val firstVitalTab = if (nutritionDate == null) {
+                VitalMetricTab.entries.firstOrNull { entryHasMetric(entry, it) }
             } else {
-                HtmlPlainText.toPlainText(entry.description).ifEmpty { "Journal" }
+                null
+            }
+            val category = when {
+                nutritionDate != null -> TodayActivityCategory.NUTRITION
+                firstVitalTab != null -> TodayActivityCategory.VITALS
+                else -> TodayActivityCategory.JOURNAL
+            }
+            val summary = when {
+                nutritionDate != null -> HtmlPlainText.toPlainText(entry.description).ifEmpty { "Nutrition" }
+                firstVitalTab != null -> formatVitalValues(entry, firstVitalTab, unitSystem).first
+                else -> HtmlPlainText.toPlainText(entry.description).ifEmpty { "Journal" }
             }
             val dateTime = Instant.ofEpochMilli(entry.timestamp).atZone(zone)
             val isToday = dateTime.toLocalDate() == today
@@ -350,7 +457,8 @@ class TodayDashboardViewModel(
                 isToday = isToday,
                 isYesterday = dateTime.toLocalDate() == yesterday,
                 formattedTime = if (isToday) timeFormatter.format(dateTime) else null,
-                vitalTab = firstVitalTab
+                vitalTab = firstVitalTab,
+                nutritionDate = nutritionDate
             )
         }
 
@@ -396,7 +504,8 @@ class TodayDashboardViewModel(
         private val goalsRepository: GoalsRepository,
         private val presetRepository: PresetRepository,
         private val activeProfileProvider: ActiveProfileProvider,
-        private val unitSystemFlow: StateFlow<UnitSystem>
+        private val unitSystemFlow: StateFlow<UnitSystem>,
+        private val eatDiaryRepository: EatDiaryRepository? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -408,7 +517,8 @@ class TodayDashboardViewModel(
                     goalsRepository = goalsRepository,
                     presetRepository = presetRepository,
                     activeProfileProvider = activeProfileProvider,
-                    unitSystemFlow = unitSystemFlow
+                    unitSystemFlow = unitSystemFlow,
+                    eatDiaryRepository = eatDiaryRepository
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

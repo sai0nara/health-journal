@@ -90,6 +90,28 @@ class FullBackupUseCase(
             profileIds.flatMap { pid -> bodyMeasurementDao.getAllDeletedEntries(pid).map { if (it.profileId == pid) it else it.copy(profileId = pid) } }
         )
 
+        val foodCatalog = runCatching {
+            database.foodCatalogDao().getAllUserAdded()
+        }.getOrDefault(emptyList())
+        val mealLogs = profileIds.flatMap { profileId ->
+            runCatching {
+                database.mealLogDao().getAllForProfile(profileId)
+                    .map { if (it.profileId == profileId) it else it.copy(profileId = profileId) }
+            }.getOrDefault(emptyList())
+        }
+        val waterLogs = profileIds.flatMap { profileId ->
+            runCatching {
+                database.waterLogDao().getAllForProfile(profileId)
+                    .map { if (it.profileId == profileId) it else it.copy(profileId = profileId) }
+            }.getOrDefault(emptyList())
+        }
+        val foodPortionMemories = profileIds.flatMap { profileId ->
+            runCatching {
+                database.foodPortionMemoryDao().getAllForProfile(profileId)
+                    .map { if (it.profileId == profileId) it else it.copy(profileId = profileId) }
+            }.getOrDefault(emptyList())
+        }
+
         val data = BackupData(
             journalEntries = journalEntries,
             bodyMeasurements = bodyMeasurements,
@@ -99,7 +121,11 @@ class FullBackupUseCase(
             entryTags = profileIds.flatMap { journalDao.getAllTags(it) },
             workoutSessions = workouts,
             presets = presets,
-            profiles = profiles
+            profiles = profiles,
+            foodCatalog = foodCatalog,
+            mealLogs = mealLogs,
+            waterLogs = waterLogs,
+            foodPortionMemories = foodPortionMemories
         )
 
         val writer = BackupWriter(gson = gson, schemaVersion = schemaVersion)
@@ -107,7 +133,7 @@ class FullBackupUseCase(
         val plain = File(exportsDir, "health_journal_plain_${System.currentTimeMillis()}.zip")
         try {
             ZipOutputStream(FileOutputStream(plain)).use { zos ->
-                writer.writeBackup(zos, data, collectMedia(journalEntries))
+                writer.writeBackup(zos, data, collectMedia(journalEntries, mealLogs))
             }
 
             if (passphrase.isNullOrBlank()) {
@@ -138,10 +164,13 @@ class FullBackupUseCase(
     }
 
     /**
-     * Resolves every unique attachment/photo file referenced by [entries] into
-     * `media/<filename>` pairs, deduplicated by filename.
+     * Resolves every unique attachment/photo file referenced by [entries] and [mealLogs]
+     * into `media/<filename>` pairs, deduplicated by filename.
      */
-    private fun collectMedia(entries: List<com.example.healthjournal.data.local.JournalEntry>): List<Pair<String, File>> {
+    private fun collectMedia(
+        entries: List<com.example.healthjournal.data.local.JournalEntry>,
+        mealLogs: List<com.example.healthjournal.data.local.MealLogEntry>
+    ): List<Pair<String, File>> {
         val seen = LinkedHashSet<String>()
         val result = mutableListOf<Pair<String, File>>()
 
@@ -161,6 +190,16 @@ class FullBackupUseCase(
             }
         }
 
+        for (meal in mealLogs) {
+            val profileId = meal.profileId.ifBlank { SELF_PROFILE_ID }
+            meal.photoUrls.forEach { photoUrl ->
+                val file = resolveFile(photoUrl)
+                val fileName = photoUrl.substringAfterLast("/")
+                val name = mediaEntryName(profileId, fileName)
+                if (file != null && seen.add(name)) result.add(name to file)
+            }
+        }
+
         return result
     }
 
@@ -172,8 +211,12 @@ class FullBackupUseCase(
         }
 
     private fun resolveFile(fileUri: String): File? {
-        val uri = Uri.parse(fileUri)
-        val path = if (uri.scheme == "file") uri.path else fileUri
+        val path = if (fileUri.startsWith("file://")) {
+            runCatching { java.net.URI(fileUri).path }.getOrNull() ?: fileUri.removePrefix("file://")
+        } else {
+            val uri = runCatching { Uri.parse(fileUri) }.getOrNull()
+            if (uri?.scheme == "file") uri.path else fileUri
+        }
         if (path.isNullOrBlank()) return null
         val file = File(path)
         return if (file.isFile) file else null

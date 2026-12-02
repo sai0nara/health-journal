@@ -26,6 +26,7 @@ object EntryKindTag {
     const val FITNESS = "fitness"
     const val HEALTH = "health"
     const val MEDICATION = "medication"
+    const val NUTRITION = "nutrition"
 
     /** Default journal description applied to entries logged/updated from Vitals. */
     const val VITALS_DESCRIPTION = "Vitals"
@@ -37,5 +38,7 @@ object EntryKindTag {
     fun forVitals(): String = HEALTH
 
     fun forMedication(): String = MEDICATION
+
+    fun forNutrition(): String = NUTRITION
 
 }

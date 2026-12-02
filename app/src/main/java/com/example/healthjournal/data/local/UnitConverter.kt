@@ -12,6 +12,8 @@ object UnitConverter {
     private const val MGDL_PER_MMOL = 18.0182
     private const val FAHRENHEIT_OFFSET = 32.0
     private const val FAHRENHEIT_SCALE = 9.0 / 5.0
+    const val GRAMS_PER_OZ = 28.349523125
+    const val ML_PER_FL_OZ = 29.5735295625
 
     fun cmToInches(cm: Double): Double {
         return BigDecimal(cm / CM_PER_INCH)
@@ -158,5 +160,49 @@ object UnitConverter {
         } else {
             cleaned.substring(0, dotIndex + 1) + fraction
         }
+    }
+
+    /** Converts canonical grams to US avoirdupois ounces, rounded to 2 decimal places. */
+    fun gramsToOunces(grams: Double): Double {
+        return BigDecimal.valueOf(grams)
+            .divide(BigDecimal.valueOf(GRAMS_PER_OZ), 2, RoundingMode.HALF_UP)
+            .toDouble()
+    }
+
+    /** Converts US avoirdupois ounces to canonical grams, rounded to 2 decimal places. */
+    fun ouncesToGrams(ounces: Double): Double {
+        return BigDecimal.valueOf(ounces)
+            .multiply(BigDecimal.valueOf(GRAMS_PER_OZ))
+            .setScale(2, RoundingMode.HALF_UP)
+            .toDouble()
+    }
+
+    /** Converts US avoirdupois ounces to unrounded canonical grams for strict upper-bound checks. */
+    fun ouncesToGramsExact(ounces: Double): Double {
+        return BigDecimal.valueOf(ounces)
+            .multiply(BigDecimal.valueOf(GRAMS_PER_OZ))
+            .toDouble()
+    }
+
+    /** Converts canonical integer millilitres to US fluid ounces rounded to 1 decimal place for compact display. */
+    fun mlToFlOz(ml: Int): Double {
+        return BigDecimal.valueOf(ml.toLong())
+            .divide(BigDecimal.valueOf(ML_PER_FL_OZ), 1, RoundingMode.HALF_UP)
+            .toDouble()
+    }
+
+    /** Converts canonical integer millilitres to US fluid ounces rounded to 2 decimal places for editor prefill. */
+    fun mlToFlOzTwoDecimals(ml: Int): Double {
+        return BigDecimal.valueOf(ml.toLong())
+            .divide(BigDecimal.valueOf(ML_PER_FL_OZ), 2, RoundingMode.HALF_UP)
+            .toDouble()
+    }
+
+    /** Converts US fluid ounces to canonical rounded integer millilitres. */
+    fun flOzToMl(flOz: Double): Int {
+        return BigDecimal.valueOf(flOz)
+            .multiply(BigDecimal.valueOf(ML_PER_FL_OZ))
+            .setScale(0, RoundingMode.HALF_UP)
+            .toInt()
     }
 }

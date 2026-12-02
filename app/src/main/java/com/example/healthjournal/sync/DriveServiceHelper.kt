@@ -139,6 +139,9 @@ class DriveServiceHelper(private val context: Context, private val driveService:
 
         const val PERSONAL_CARD_FILE = "personal_card.json"
         const val WORKOUT_PRESETS_FILE = "workout_presets.json"
+        const val MEAL_LOGS_FILE = "meal_logs.json"
+        const val WATER_LOGS_FILE = "water_logs.json"
+        const val CUSTOM_FOODS_FILE = "custom_foods.json"
 
         fun journalFileName(profileId: String): String =
             if (profileId == SELF_PROFILE_ID) JOURNAL_DATA_FILE else "health_journal_data_${profileId}.json"
@@ -158,13 +161,21 @@ class DriveServiceHelper(private val context: Context, private val driveService:
         fun presetsFileName(profileId: String): String =
             if (profileId == SELF_PROFILE_ID) WORKOUT_PRESETS_FILE else "workout_presets_${profileId}.json"
 
+        fun mealLogsFileName(profileId: String): String =
+            if (profileId == SELF_PROFILE_ID) MEAL_LOGS_FILE else "meal_logs_${profileId}.json"
+
+        fun waterLogsFileName(profileId: String): String =
+            if (profileId == SELF_PROFILE_ID) WATER_LOGS_FILE else "water_logs_${profileId}.json"
+
         fun profileDataFileNames(profileId: String): List<String> = listOf(
             journalFileName(profileId),
             measurementsFileName(profileId),
             goalsFileName(profileId),
             tombstonesFileName(profileId),
             personalCardFileName(profileId),
-            presetsFileName(profileId)
+            presetsFileName(profileId),
+            mealLogsFileName(profileId),
+            waterLogsFileName(profileId)
         )
     }
 }

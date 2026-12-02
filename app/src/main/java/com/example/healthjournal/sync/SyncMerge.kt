@@ -2,13 +2,16 @@ package com.example.healthjournal.sync
 
 import com.example.healthjournal.data.local.BodyMeasurementEntry
 import com.example.healthjournal.data.local.EntryTagCrossRef
+import com.example.healthjournal.data.local.FoodCatalogItem
 import com.example.healthjournal.data.local.GoalEntity
 import com.example.healthjournal.data.local.JournalEntry
+import com.example.healthjournal.data.local.MealLogEntry
 import com.example.healthjournal.data.local.PersonalCard
 import com.example.healthjournal.data.local.ProfileDeletionEntity
 import com.example.healthjournal.data.local.ProfileEntity
 import com.example.healthjournal.data.local.ProfileRelationship
 import com.example.healthjournal.data.local.SELF_PROFILE_ID
+import com.example.healthjournal.data.local.WaterLogEntry
 import com.example.healthjournal.data.local.WorkoutPreset
 import com.example.healthjournal.domain.TagIdentity
 
@@ -123,12 +126,10 @@ object SyncMerge {
             val local = if (rawLocal.profileId == profileId) rawLocal else rawLocal.copy(profileId = profileId).also { it.tags = rawLocal.tags }
             val key = profileId to local.entry_id
             val cloud = result[key]
-            val cloudWins = cloud != null && cloud.lastModified >= local.lastModified
-            val localWins = !cloudWins
-            if (localWins) {
+            if (cloud == null || local.lastModified > cloud.lastModified) {
                 val tags = localTagsForEntry(local.entry_id)
                 result[key] = local.withTags(tags)
-            } else if (cloud != null && cloud.tags == null) {
+            } else if (cloud.tags == null) {
                 // Cloud copy won but carries no tag info (legacy payload):
                 // preserve local tags instead of wiping them.
                 val tags = localTagsForEntry(local.entry_id)
@@ -287,4 +288,70 @@ object SyncMerge {
 
         return result.values.toList()
     }
+
+    /** LWW merge (cloud wins ties) for `(profileId, id)` Eat Diary records with inline tombstones. */
+    private inline fun <K, T> lwwMerge(
+        cloudItems: List<T>,
+        localItems: List<T>,
+        crossinline normalize: (T) -> T,
+        crossinline keyOf: (T) -> K,
+        crossinline lastModifiedOf: (T) -> Long
+    ): List<T> {
+        val result = linkedMapOf<K, T>()
+        cloudItems.forEach { raw ->
+            val item = normalize(raw)
+            result[keyOf(item)] = item
+        }
+        localItems.forEach { raw ->
+            val item = normalize(raw)
+            val key = keyOf(item)
+            val existing = result[key]
+            if (existing == null || lastModifiedOf(item) > lastModifiedOf(existing)) {
+                result[key] = item
+            }
+        }
+        return result.values.toList()
+    }
+
+    @Suppress("UNNECESSARY_SAFE_CALL", "UNNECESSARY_ELVIS", "USELESS_ELVIS")
+    fun mergeMealLogs(
+        cloudMeals: List<MealLogEntry>,
+        localMeals: List<MealLogEntry>
+    ): List<MealLogEntry> = lwwMerge(
+        cloudItems = cloudMeals,
+        localItems = localMeals,
+        normalize = { m ->
+            val pid = (m.profileId as String?)?.takeIf { it.isNotBlank() } ?: SELF_PROFILE_ID
+            if (m.profileId == pid) m else m.copy(profileId = pid)
+        },
+        keyOf = { it.profileId to it.id },
+        lastModifiedOf = { it.lastModified }
+    )
+
+    @Suppress("UNNECESSARY_SAFE_CALL", "UNNECESSARY_ELVIS", "USELESS_ELVIS")
+    fun mergeWaterLogs(
+        cloudWater: List<WaterLogEntry>,
+        localWater: List<WaterLogEntry>
+    ): List<WaterLogEntry> = lwwMerge(
+        cloudItems = cloudWater,
+        localItems = localWater,
+        normalize = { w ->
+            val pid = (w.profileId as String?)?.takeIf { it.isNotBlank() } ?: SELF_PROFILE_ID
+            if (w.profileId == pid) w else w.copy(profileId = pid)
+        },
+        keyOf = { it.profileId to it.id },
+        lastModifiedOf = { it.lastModified }
+    )
+
+    /** LWW merge (cloud wins ties) for user-added custom catalog foods, ignoring built-in staples. */
+    fun mergeCustomFoods(
+        cloudFoods: List<FoodCatalogItem>,
+        localFoods: List<FoodCatalogItem>
+    ): List<FoodCatalogItem> = lwwMerge(
+        cloudItems = cloudFoods.filter { it.isUserAdded },
+        localItems = localFoods.filter { it.isUserAdded },
+        normalize = { if (it.isUserAdded) it else it.copy(isUserAdded = true) },
+        keyOf = { it.id },
+        lastModifiedOf = { it.lastModified }
+    )
 }

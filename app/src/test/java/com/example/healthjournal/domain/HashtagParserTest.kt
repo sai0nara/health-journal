@@ -71,4 +71,9 @@ class HashtagParserTest {
     fun medicationKind_mapsToMedication() {
         assertEquals("medication", EntryKindTag.forMedication())
     }
+
+    @Test
+    fun nutritionKind_mapsToNutrition() {
+        assertEquals("nutrition", EntryKindTag.forNutrition())
+    }
 }

@@ -18,6 +18,8 @@
 - **Cloud Storage:** [Google Drive API](https://developers.google.com/drive/api) - Used for user-controlled cloud backup and synchronization.
 - **Authentication:** [Credential Manager](https://developer.android.com/training/sign-in/credential-manager) - Modern API for secure user authentication, including Google Sign-In.
 - **Camera:** [CameraX](https://developer.android.com/training/camerax) - Jetpack library for simplified camera integration.
+- **Barcode Scanning (added 2026-11-30):** Bundled [ML Kit Barcode Scanning](https://developers.google.com/ml-kit/vision/barcode-scanning/android) (`com.google.mlkit:barcode-scanning:17.3.0`) paired with CameraX (`EAN_13`, `EAN_8`, `UPC_A`, `UPC_E`) for offline-capable on-device scanning without Google Play Services model download.
+- **Food Catalog API (added 2026-11-30):** [Open Food Facts API v2](https://openfoodfacts.github.io/openfoodfacts-server/api/) via `OkHttp` + `Gson` (`User-Agent: HealthJournal/<version> (Android)`), cached locally in Room `food_catalog` with 30-day staleness refresh.
 
 ## Testing & Quality
 - **Unit Testing:** JUnit 4, MockK - For robust business logic and ViewModel testing.

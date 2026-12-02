@@ -29,7 +29,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Straighten
+import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +39,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,19 +70,24 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.healthjournal.R
+import com.example.healthjournal.data.local.UnitConverter
+import com.example.healthjournal.data.local.UnitSystem
 import com.example.healthjournal.data.local.WorkoutPreset
 import com.example.healthjournal.ui.components.QuickLogBottomSheet
 import com.example.healthjournal.viewmodel.TodayActivityCategory
 import com.example.healthjournal.viewmodel.TodayActivityItem
 import com.example.healthjournal.viewmodel.TodayDashboardUiState
 import com.example.healthjournal.viewmodel.TodayMeasurementsCardState
+import com.example.healthjournal.viewmodel.TodayNutritionCardState
 import com.example.healthjournal.viewmodel.TodayVitalSlide
 import com.example.healthjournal.viewmodel.TodayWorkoutsCardState
 import com.example.healthjournal.viewmodel.VitalMetricTab
 import com.example.healthjournal.ui.theme.ColorTransparent
+import com.example.healthjournal.ui.theme.EatDiaryWaterAccent
 import com.example.healthjournal.ui.theme.TodayFabGradientEnd as FabTealEnd
 import com.example.healthjournal.ui.theme.TodayFabGradientStart as FabTealStart
 import com.example.healthjournal.ui.theme.TodayMeasurementsAccent as MeasurementsSky
+import com.example.healthjournal.ui.theme.TodayNutritionAccent as NutritionAmber
 import com.example.healthjournal.ui.theme.TodayVitalsAccent as VitalsCoral
 import com.example.healthjournal.ui.theme.TodayWorkoutsAccent as WorkoutsEmerald
 import java.time.Instant
@@ -100,6 +108,9 @@ fun MainScreen(
     onOpenVitals: (VitalMetricTab) -> Unit = {},
     onOpenWorkouts: () -> Unit = {},
     onOpenMeasurements: () -> Unit = {},
+    onOpenEatDiary: () -> Unit = {},
+    onLogMeal: () -> Unit = {},
+    onQuickWaterToday: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
     onOpenPresets: () -> Unit = {},
     onStartPresetWorkout: (WorkoutPreset) -> Unit = {},
@@ -121,7 +132,8 @@ fun MainScreen(
             onLogVitals = { onOpenVitals(VitalMetricTab.BLOOD_PRESSURE) },
             onStartWorkout = onOpenWorkouts,
             onLogMeasurement = onOpenMeasurements,
-            onNewJournalEntry = onNewJournalEntry
+            onNewJournalEntry = onNewJournalEntry,
+            onLogMeal = onLogMeal
         )
     }
 
@@ -221,6 +233,15 @@ fun MainScreen(
                             .fillMaxHeight()
                     )
                 }
+            }
+
+            item {
+                NutritionSummaryCard(
+                    card = state.nutritionCard,
+                    unitSystem = state.unitSystem,
+                    onClick = onOpenEatDiary,
+                    onQuickWater = onQuickWaterToday
+                )
             }
 
             item {
@@ -590,6 +611,148 @@ private fun MeasurementsSummaryCard(
 }
 
 @Composable
+private fun NutritionSummaryCard(
+    card: TodayNutritionCardState,
+    unitSystem: UnitSystem,
+    onClick: () -> Unit,
+    onQuickWater: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val isImperial = unitSystem == UnitSystem.IMPERIAL
+    val quickWaterLabel = if (isImperial) {
+        stringResource(R.string.eat_diary_water_chip_fl_oz, 8)
+    } else {
+        stringResource(R.string.eat_diary_water_chip_ml, 250)
+    }
+
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(
+                width = 1.dp,
+                color = NutritionAmber.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(20.dp)
+            )
+            .testTag("overview_nutrition_card")
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    SemanticCategoryBadge(
+                        icon = Icons.Default.Restaurant,
+                        accent = NutritionAmber,
+                        contentDescription = stringResource(R.string.today_nutrition_title)
+                    )
+                    Text(
+                        text = stringResource(R.string.today_nutrition_title),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                OutlinedButton(
+                    onClick = onQuickWater,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.testTag("overview_nutrition_quick_water_btn")
+                ) {
+                    Text(
+                        text = quickWaterLabel,
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
+            }
+
+            if (card.isEmptyState) {
+                Text(
+                    text = stringResource(R.string.today_nutrition_empty_prompt),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(
+                            R.string.eat_diary_kcal_target_fmt,
+                            card.consumedKcal,
+                            card.targetKcal
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WaterDrop,
+                            contentDescription = stringResource(R.string.eat_diary_water_title),
+                            tint = EatDiaryWaterAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        val waterProgressText = if (isImperial) {
+                            stringResource(
+                                R.string.eat_diary_water_fl_oz_progress,
+                                UnitConverter.formatDouble(UnitConverter.mlToFlOz(card.consumedWaterMl)),
+                                UnitConverter.formatDouble(UnitConverter.mlToFlOz(card.targetWaterMl))
+                            )
+                        } else {
+                            stringResource(
+                                R.string.eat_diary_water_ml_progress,
+                                card.consumedWaterMl,
+                                card.targetWaterMl
+                            )
+                        }
+                        Text(
+                            text = waterProgressText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+                Text(
+                    text = stringResource(
+                        R.string.eat_diary_macro_short_fmt,
+                        UnitConverter.formatDouble(card.consumedProteinG),
+                        UnitConverter.formatDouble(card.consumedCarbsG),
+                        UnitConverter.formatDouble(card.consumedFatG)
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun RecentActivitySection(
     items: List<TodayActivityItem>,
     onViewAll: () -> Unit,
@@ -648,6 +811,7 @@ private fun RecentActivityRow(
         TodayActivityCategory.VITALS -> VitalsCoral
         TodayActivityCategory.WORKOUT -> WorkoutsEmerald
         TodayActivityCategory.MEASUREMENT -> MeasurementsSky
+        TodayActivityCategory.NUTRITION -> NutritionAmber
         TodayActivityCategory.JOURNAL -> MaterialTheme.colorScheme.primary
     }
 

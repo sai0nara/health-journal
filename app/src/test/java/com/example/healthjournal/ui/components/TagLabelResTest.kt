@@ -19,6 +19,7 @@ class TagLabelResTest {
         assertEquals(R.string.auto_tag_health, tagLabelRes("HEALTH"))
         assertEquals(R.string.auto_tag_fitness, tagLabelRes("FITNESS"))
         assertEquals(R.string.auto_tag_medication, tagLabelRes("MEDICATION"))
+        assertEquals(R.string.auto_tag_nutrition, tagLabelRes("NUTRITION"))
         assertEquals(R.string.tag_illness, tagLabelRes("ILLNESS"))
         assertEquals(R.string.tag_checkup, tagLabelRes("CHECKUP"))
         assertEquals(R.string.tag_doctor, tagLabelRes("DOCTOR"))
@@ -30,11 +31,14 @@ class TagLabelResTest {
         assertEquals(R.string.auto_tag_health, tagLabelRes("Health"))
         assertEquals(R.string.auto_tag_fitness, tagLabelRes("fitness"))
         assertEquals(R.string.auto_tag_medication, tagLabelRes("Medication"))
+        assertEquals(R.string.auto_tag_nutrition, tagLabelRes("Nutrition"))
+        assertEquals(R.string.auto_tag_nutrition, tagLabelRes("nutrition"))
     }
 
     @Test
     fun journalTagCanonical_isLowercaseName() {
         assertEquals("fitness", JournalTag.FITNESS.canonical)
+        assertEquals("nutrition", JournalTag.NUTRITION.canonical)
         assertEquals("illness", JournalTag.ILLNESS.canonical)
     }
 

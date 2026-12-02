@@ -169,6 +169,9 @@ dependencies {
     implementation("androidx.camera:camera-view:$camerax_version")
     implementation("androidx.camera:camera-extensions:$camerax_version")
 
+    // Bundled ML Kit Barcode Scanning (offline-capable, no Play Services model download)
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+
     // Coil for image loading
     implementation("io.coil-kt:coil-compose:2.7.0")
 

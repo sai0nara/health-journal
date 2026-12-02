@@ -2,7 +2,7 @@
 
 > The MVVM state holders: each feature's ViewModel exposes `StateFlow` state and orchestrates calls into the data layer.
 
-Last updated: 2026-11-15
+Last updated: 2026-11-30
 
 ## What lives here
 
@@ -16,7 +16,8 @@ data layer directly — ViewModels are the only path between the two.
 
 ## Key components
 
-- `TodayDashboardViewModel` — aggregates active-profile vitals slides, rolling 7-day workout progress against `GoalsRepository.workoutWeeklyTarget`, weight sparkline and weekly delta, recent workout presets, and the 5-item Recent Activity timeline into `TodayDashboardUiState`.
+- `TodayDashboardViewModel` — aggregates active-profile vitals slides, rolling 7-day workout progress against `GoalsRepository.workoutWeeklyTarget`, weight sparkline and weekly delta, today's Eat Diary calories/macros/water summary (`TodayNutritionCardState`), recent workout presets, quick water / wall-clock meal slot helpers, and the 5-item Recent Activity timeline (including `TodayActivityCategory.NUTRITION`) into `TodayDashboardUiState`.
+- `EatDiaryViewModel` — drives Eat Diary daily calorie/macro/water aggregation, 4 meal slots, rapid double-tap guards, `5 s` Undo deletion timers with deferred sandboxed meal photo cleanup, debounced online food search, and barcode lookup states.
 - `JournalViewModel` — the journal feed and entry editing flows, plus the
   Drive-sync state mapped from WorkManager progress: status text, the
   manual-sync spinner gate, and an auth-required flag the Settings screen
@@ -60,7 +61,8 @@ data layer directly — ViewModels are the only path between the two.
 
 ## Sources
 
-- `app/src/main/java/com/example/healthjournal/viewmodel/TodayDashboardViewModel.kt` — Today dashboard state aggregation across vitals, workouts, measurements, goals, presets, and recent activity.
+- `app/src/main/java/com/example/healthjournal/viewmodel/TodayDashboardViewModel.kt` — Today dashboard state aggregation across vitals, workouts, measurements, nutrition/water, goals, presets, and recent activity.
+- `app/src/main/java/com/example/healthjournal/viewmodel/EatDiaryViewModel.kt` — Eat Diary screen state, Undo timers, online search debounce, and barcode lookup state machine.
 - `app/src/main/java/com/example/healthjournal/viewmodel/JournalViewModel.kt` — journal feed state, explicit-profile writes, and Health Connect target capture.
 - `app/src/main/java/com/example/healthjournal/viewmodel/BodyMeasurementViewModel.kt` — measurement capture state and explicit-profile writes.
 - `app/src/main/java/com/example/healthjournal/viewmodel/BodyAnalyticsViewModel.kt` — profile-scoped measurement trends and goal analytics.

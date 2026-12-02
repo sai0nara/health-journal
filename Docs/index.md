@@ -7,10 +7,13 @@
 > Cross-references between documents use backticked paths, not wikilinks,
 > because the same feature slug exists in three directories.
 
-Last updated: 2026-11-15
+Last updated: 2026-11-30
 
 ## Features
 
+- `Docs/prd/eat-diary.md` — PRD
+- `Docs/psd/eat-diary.md` — PSD
+- `Docs/tests/eat-diary.md` — tests
 - `Docs/prd/today-dashboard.md` — PRD
 - `Docs/psd/today-dashboard.md` — PSD
 - `Docs/tests/today-dashboard.md` — tests

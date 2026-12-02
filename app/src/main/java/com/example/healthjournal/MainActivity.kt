@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             profileRepository.ensureSelfProfile()
             ExerciseCatalogSeeder.seed(database.exerciseCatalogDao())
+            com.example.healthjournal.data.local.FoodCatalogSeeder.seed(database.foodCatalogDao())
         }
         val journalRepository = JournalRepository(database.journalDao(), profileRepository)
         val measurementRepository = com.example.healthjournal.data.BodyMeasurementRepository(
@@ -79,7 +80,14 @@ class MainActivity : ComponentActivity() {
             filesDir = application.filesDir,
             exportsDir = java.io.File(application.cacheDir, "exports")
         )
-        val exportViewModel = ExportViewModel(application, journalRepository, fullBackupUseCase, profileRepository)
+        val exportViewModel = ExportViewModel(
+            application = application,
+            repository = journalRepository,
+            fullBackupUseCase = fullBackupUseCase,
+            profileRepository = profileRepository,
+            mealLogDao = database.mealLogDao(),
+            waterLogDao = database.waterLogDao()
+        )
         val restoreViewModelFactory = com.example.healthjournal.export.RestoreViewModel.Factory(application)
         val personalCardViewModelFactory = com.example.healthjournal.viewmodel.PersonalCardViewModelFactory(
             personalCardRepository,
@@ -99,6 +107,22 @@ class MainActivity : ComponentActivity() {
         val workoutRepository = com.example.healthjournal.data.WorkoutRepository(database.workoutSessionDao(), profileRepository)
         val presetRepository = com.example.healthjournal.data.PresetRepository(database.workoutPresetDao(), profileRepository)
         val workoutHealthSource = com.example.healthjournal.health.HealthConnectWorkoutDataSource(this)
+        val eatDiaryRepository = com.example.healthjournal.data.EatDiaryRepository(
+            foodCatalogDao = database.foodCatalogDao(),
+            mealLogDao = database.mealLogDao(),
+            waterLogDao = database.waterLogDao(),
+            portionMemoryDao = database.foodPortionMemoryDao(),
+            activeProfile = profileRepository,
+            remoteDataSource = com.example.healthjournal.data.remote.OpenFoodFactsClient(),
+            journalRepository = journalRepository
+        )
+        val eatDiaryViewModelFactory = com.example.healthjournal.viewmodel.EatDiaryViewModelFactory(
+            repository = eatDiaryRepository,
+            goalsRepository = goalsRepository,
+            activeProfileProvider = profileRepository,
+            unitSystemFlow = vitalsUnitSystemFlow,
+            photoCleaner = com.example.healthjournal.viewmodel.AndroidMealPhotoCleaner(application.filesDir)
+        )
         val todayDashboardViewModelFactory = com.example.healthjournal.viewmodel.TodayDashboardViewModel.Factory(
             journalRepository = journalRepository,
             workoutRepository = workoutRepository,
@@ -106,7 +130,8 @@ class MainActivity : ComponentActivity() {
             goalsRepository = goalsRepository,
             presetRepository = presetRepository,
             activeProfileProvider = profileRepository,
-            unitSystemFlow = vitalsUnitSystemFlow
+            unitSystemFlow = vitalsUnitSystemFlow,
+            eatDiaryRepository = eatDiaryRepository
         )
 
         // Trigger sync on start
@@ -180,6 +205,12 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenWorkouts = { navController.navigate("workout") },
                             onOpenMeasurements = { navController.navigate("measurements") },
+                            onOpenEatDiary = { navController.navigate("eat_diary") },
+                            onLogMeal = {
+                                val slotName = todayDashboardViewModel.currentMealSlot().name
+                                navController.navigate("eat_diary?slot=$slotName")
+                            },
+                            onQuickWaterToday = { todayDashboardViewModel.logQuickWaterToday() },
                             onOpenHistory = { navigateTopLevelTab("history") },
                             onOpenPresets = { navController.navigate("presets") },
                             onStartPresetWorkout = { preset ->
@@ -197,6 +228,12 @@ class MainActivity : ComponentActivity() {
                                         navController.navigate("workout")
                                     com.example.healthjournal.viewmodel.TodayActivityCategory.MEASUREMENT ->
                                         navController.navigate("measurements")
+                                    com.example.healthjournal.viewmodel.TodayActivityCategory.NUTRITION -> {
+                                        val date = item.nutritionDate
+                                        navController.navigate(
+                                            if (date != null) "eat_diary?date=$date" else "eat_diary"
+                                        )
+                                    }
                                     com.example.healthjournal.viewmodel.TodayActivityCategory.JOURNAL -> {
                                         val entryId = item.id.removePrefix("j_")
                                         navController.navigate("add_entry?entryId=$entryId")
@@ -212,7 +249,15 @@ class MainActivity : ComponentActivity() {
                         HistoryScreen(
                             viewModel = viewModel,
                             onAddEntryClick = { navController.navigate("add_entry") },
-                            onEntryClick = { entryId -> navController.navigate("add_entry?entryId=$entryId") },
+                            onEntryClick = { entryId ->
+                                val nutritionDate = com.example.healthjournal.data.EatDiaryRepository
+                                    .parseNutritionEntryDate(entryId)
+                                if (nutritionDate != null) {
+                                    navController.navigate("eat_diary?date=$nutritionDate")
+                                } else {
+                                    navController.navigate("add_entry?entryId=$entryId")
+                                }
+                            },
                             onBack = { navController.popBackStack() },
                             onOpenArchive = { navController.navigate("archive") },
                             bottomBar = bottomBarForRoute("history"),
@@ -225,6 +270,7 @@ class MainActivity : ComponentActivity() {
                             onOpenSettings = { navController.navigate("settings") },
                             onOpenExport = { navController.navigate("export") },
                             onOpenPresets = { navController.navigate("presets") },
+                            onOpenEatDiary = { navController.navigate("eat_diary") },
                             profileSwitcher = profileSwitcher,
                             onSwitchProfile = switchProfile,
                             bottomBar = bottomBarForRoute("more")
@@ -248,8 +294,11 @@ class MainActivity : ComponentActivity() {
                     composable("workout") {
                         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                         val vibrator = androidx.compose.runtime.remember {
-                            getSystemService(android.content.Context.VIBRATOR_SERVICE)
-                                as? android.os.Vibrator
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                                getSystemService(android.os.VibratorManager::class.java)?.defaultVibrator
+                            } else {
+                                getSystemService(android.os.Vibrator::class.java)
+                            }
                         }
                         val workoutViewModelFactory = androidx.compose.runtime.remember {
                             com.example.healthjournal.viewmodel.WorkoutViewModelFactory(
@@ -415,6 +464,43 @@ class MainActivity : ComponentActivity() {
                         com.example.healthjournal.ui.screens.PersonalCardScreen(
                             viewModel = personalCardViewModel,
                             onBack = { navController.popBackStack() },
+                            profileSwitcher = profileSwitcher,
+                            onSwitchProfile = switchProfile
+                        )
+                    }
+                    composable(
+                        route = "eat_diary?date={date}&slot={slot}",
+                        arguments = listOf(
+                            androidx.navigation.navArgument("date") {
+                                type = androidx.navigation.NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            },
+                            androidx.navigation.navArgument("slot") {
+                                type = androidx.navigation.NavType.StringType
+                                nullable = true
+                                defaultValue = null
+                            }
+                        )
+                    ) { backStackEntry ->
+                        val dateArg = backStackEntry.arguments?.getString("date")
+                        val slotArg = backStackEntry.arguments?.getString("slot")
+                        val eatDiaryViewModel: com.example.healthjournal.viewmodel.EatDiaryViewModel =
+                            viewModel(factory = eatDiaryViewModelFactory)
+                        androidx.compose.runtime.LaunchedEffect(dateArg) {
+                            if (!dateArg.isNullOrBlank()) {
+                                runCatching { java.time.LocalDate.parse(dateArg) }
+                                    .getOrNull()
+                                    ?.let { eatDiaryViewModel.selectDate(it) }
+                            }
+                        }
+                        com.example.healthjournal.ui.screens.EatDiaryScreen(
+                            viewModel = eatDiaryViewModel,
+                            onBack = { navController.popBackStack() },
+                            initialAddSlot = slotArg?.let {
+                                com.example.healthjournal.domain.MealSlot.fromStored(it)
+                            },
+                            displayZoneId = java.time.ZoneId.systemDefault(),
                             profileSwitcher = profileSwitcher,
                             onSwitchProfile = switchProfile
                         )

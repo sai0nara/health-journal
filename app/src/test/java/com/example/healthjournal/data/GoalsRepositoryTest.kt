@@ -119,4 +119,67 @@ class GoalsRepositoryTest {
 
         assertEquals(2, repository.workoutWeeklyTarget.first())
     }
+
+    @Test
+    fun dailyNutritionGoals_defaultsWhenUnset() = runTest {
+        every { dao.observeAll(SELF_PROFILE_ID) } returns flowOf(emptyList())
+
+        val defaults = repository.dailyNutritionGoals.first()
+
+        assertEquals(DailyNutritionGoals(2000, 120.0, 220.0, 70.0, 2000), defaults)
+    }
+
+    @Test
+    fun setDailyNutritionGoals_persistsAllFiveTargetsForActiveProfile() = runTest {
+        val custom = DailyNutritionGoals(2400, 160.5, 250.25, 80.0, 2750)
+
+        repository.setDailyNutritionGoals(custom)
+
+        val captured = mutableListOf<GoalEntity>()
+        coVerify(exactly = 5) { dao.upsertGoal(capture(captured)) }
+        val byKey = captured.associateBy { it.parameterId }
+        assertEquals(2400.0, byKey.getValue(GoalsRepository.CALORIES_DAILY_TARGET_KCAL).target, 0.001)
+        assertEquals(160.5, byKey.getValue(GoalsRepository.PROTEIN_DAILY_TARGET_G).target, 0.001)
+        assertEquals(250.25, byKey.getValue(GoalsRepository.CARBS_DAILY_TARGET_G).target, 0.001)
+        assertEquals(80.0, byKey.getValue(GoalsRepository.FAT_DAILY_TARGET_G).target, 0.001)
+        assertEquals(2750.0, byKey.getValue(GoalsRepository.WATER_DAILY_TARGET_ML).target, 0.001)
+        assertTrue(captured.all { it.profileId == SELF_PROFILE_ID })
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun setDailyNutritionGoals_rejectsZeroCalories() = runTest {
+        repository.setDailyNutritionGoals(DailyNutritionGoals(0, 120.0, 220.0, 70.0, 2000))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun setDailyNutritionGoals_rejectsWaterAbove15000Ml() = runTest {
+        repository.setDailyNutritionGoals(DailyNutritionGoals(2000, 120.0, 220.0, 70.0, 15001))
+    }
+
+    @Test
+    fun dailyNutritionGoals_reloadsPerProfile() = runTest {
+        every { dao.observeAll(SELF_PROFILE_ID) } returns flowOf(
+            listOf(
+                GoalEntity(GoalsRepository.CALORIES_DAILY_TARGET_KCAL, 2100.0, 1_000L, SELF_PROFILE_ID),
+                GoalEntity(GoalsRepository.WATER_DAILY_TARGET_ML, 2500.0, 1_000L, SELF_PROFILE_ID)
+            )
+        )
+        every { dao.observeAll("sibling") } returns flowOf(
+            listOf(
+                GoalEntity(GoalsRepository.CALORIES_DAILY_TARGET_KCAL, 1600.0, 2_000L, "sibling"),
+                GoalEntity(GoalsRepository.PROTEIN_DAILY_TARGET_G, 90.0, 2_000L, "sibling")
+            )
+        )
+
+        val selfGoals = repository.dailyNutritionGoals.first()
+        assertEquals(2100, selfGoals.calorieKcal)
+        assertEquals(2500, selfGoals.waterMl)
+        assertEquals(120.0, selfGoals.proteinG, 0.001)
+
+        activeProfile.switchTo("sibling")
+        val siblingGoals = repository.dailyNutritionGoals.first()
+        assertEquals(1600, siblingGoals.calorieKcal)
+        assertEquals(90.0, siblingGoals.proteinG, 0.001)
+        assertEquals(2000, siblingGoals.waterMl)
+    }
 }
