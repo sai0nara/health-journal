@@ -25,3 +25,7 @@
 - **Unit Testing:** JUnit 4, MockK - For robust business logic and ViewModel testing.
 - **UI Testing:** Jetpack Compose Testing - For verifying UI behavior.
 - **Reporting:** [Allure](https://allurereport.org/) - Comprehensive test reporting tool.
+
+## Build & CI
+- **Build Toolchain (added 2026-12-02):** JDK 25 (`java.toolchain = 25` with Android/Kotlin `JVM_21` bytecode target) on Gradle 9.6.
+- **Continuous Integration (added 2026-12-02):** GitHub Actions on `ubuntu-latest` (`gradle/actions/setup-gradle@v4`, `gradle/actions/wrapper-validation@v4`, `actions/setup-java@v4` Temurin JDK 25, `dorny/paths-filter@v3`).
