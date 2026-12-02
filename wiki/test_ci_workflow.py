@@ -119,6 +119,10 @@ def test_ci_workflow_contract():
     check("changes job present on ubuntu-latest", "runs-on: ubuntu-latest" in changes_job)
     m_chg_to = re.search(r"timeout-minutes:\s*(\d+)", changes_job)
     check("changes timeout-minutes <= 5", bool(m_chg_to) and int(m_chg_to.group(1)) <= 5)
+    check(
+        "changes grants pull-requests: read for dorny/paths-filter",
+        bool(re.search(r"permissions:\s*\n\s+contents:\s*read\s*\n\s+pull-requests:\s*read", changes_job)),
+    )
     check("changes uses dorny/paths-filter@v3", "dorny/paths-filter@v3" in changes_job)
     for glob in (
         "'app/**'",
