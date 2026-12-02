@@ -5,10 +5,10 @@
 - [x] Task: Document JDK 25 and GitHub Actions CI in `conductor/tech-stack.md` and `AGENTS.md` (91839a4)
     - [x] Add dated entry to `conductor/tech-stack.md` documenting GitHub Actions CI (`ubuntu-latest`, `gradle/actions/setup-gradle@v4`) and the JDK 25 build toolchain per `conductor/workflow.md`
     - [x] Update `AGENTS.md` local `JAVA_HOME` instructions from JDK 21 to Homebrew JDK 25 (`/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home`)
-- [ ] Task: Migrate `app/build.gradle.kts` `java.toolchain` to JDK 25 and gate `buildTimestamp()` behind `-PincludeTimestamp=true`
-    - [ ] Write failing JVM unit test (`app/src/test/java/com/example/healthjournal/BuildConfigContractTest.kt`) asserting `BuildConfig.BUILD_TIMESTAMP` equals `"dev"` during standard verification builds rather than a changing `yyyyMMdd-HHmm` string (Red)
-    - [ ] Update `app/build.gradle.kts` to set `java.toolchain.languageVersion` to `JavaLanguageVersion.of(25)` (retaining `JavaVersion.VERSION_21` / `JvmTarget.JVM_21` bytecode targets for Android D8/Kotlin compatibility) and gate `buildTimestamp()` dynamic formatting behind `project.findProperty("includeTimestamp") == "true"` (defaulting to `"dev"`) (Green)
-    - [ ] Verify `./gradlew :app:testDebugUnitTest` on JDK 25 passes, confirm back-to-back runs achieve `UP-TO-DATE` / cache hits on `:app:compileDebugKotlin`, and verify `-PincludeTimestamp=true` still produces timestamped `dist` APK filenames (`:app:assembleDist -PincludeTimestamp=true`)
+- [x] Task: Migrate `app/build.gradle.kts` `java.toolchain` to JDK 25 and gate `buildTimestamp()` behind `-PincludeTimestamp=true` (acd5596)
+    - [x] Write failing JVM unit test (`app/src/test/java/com/example/healthjournal/BuildConfigContractTest.kt`) asserting `BuildConfig.BUILD_TIMESTAMP` equals `"dev"` during standard verification builds rather than a changing `yyyyMMdd-HHmm` string (Red)
+    - [x] Update `app/build.gradle.kts` to set `java.toolchain.languageVersion` to `JavaLanguageVersion.of(25)` (retaining `JavaVersion.VERSION_21` / `JvmTarget.JVM_21` bytecode targets for Android D8/Kotlin compatibility) and gate `buildTimestamp()` dynamic formatting behind `project.findProperty("includeTimestamp") == "true"` (defaulting to `"dev"`) (Green)
+    - [x] Verify `./gradlew :app:testDebugUnitTest` on JDK 25 passes, confirm back-to-back runs achieve `UP-TO-DATE` / cache hits on `:app:compileDebugKotlin`, and verify `-PincludeTimestamp=true` still produces timestamped `dist` APK filenames (`:app:assembleDist -PincludeTimestamp=true`)
 - [ ] Task: Conductor - User Manual Verification 'Phase 1: Tech Stack, JDK 25 Toolchain & Cache-Safe Build Timestamp' (Protocol in workflow.md)
 
 ## Phase 2: GitHub Actions CI Workflow, CI Gradle Properties & Automated Policy Tests
