@@ -21,9 +21,9 @@
 
 ## Phase 3: Product Documentation, Vault Updates & Full Verification
 
-- [ ] Task: Complete `Docs/` triad (`PRD`, `PSD`, `Tests`), promote catalog entry, and update affected `wiki/` pages
-    - [ ] Update `Docs/prd/github-ci-pipeline.md` to align with the approved specification (requiring local JDK 25 without `foojay` and moving CI emulator jobs to Out of Scope)
-    - [ ] Author `Docs/psd/github-ci-pipeline.md` and `Docs/tests/github-ci-pipeline.md`, and promote `github-ci-pipeline` in `Docs/index.md` from `— planned` to full `PRD` / `PSD` / `tests` entries
-    - [ ] Review and update `wiki/` pages citing `app/build.gradle.kts` (`wiki/service/overview.md`, `wiki/tests/unit-tests.md`) if affected by the JDK 25 / `buildTimestamp()` changes
-    - [ ] Run end-to-end local verification on JDK 25: `python3 wiki/test_lint.py`, `python3 wiki/hooks/test_hooks.py`, `python3 wiki/test_ci_workflow.py`, `python3 wiki/lint.py` (must exit `0`), and `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDist --stacktrace`
+- [x] Task: Complete `Docs/` triad (`PRD`, `PSD`, `Tests`), promote catalog entry, and update affected `wiki/` pages (8b5f0b5)
+    - [x] Update `Docs/prd/github-ci-pipeline.md` to align with the approved specification (requiring local JDK 25 without `foojay` and moving CI emulator jobs to Out of Scope)
+    - [x] Author `Docs/psd/github-ci-pipeline.md` and `Docs/tests/github-ci-pipeline.md`, and promote `github-ci-pipeline` in `Docs/index.md` from `— planned` to full `PRD` / `PSD` / `tests` entries
+    - [x] Review and update `wiki/` pages citing `app/build.gradle.kts` (`wiki/service/overview.md`, `wiki/tests/unit-tests.md`) if affected by the JDK 25 / `buildTimestamp()` changes
+    - [x] Run end-to-end local verification on JDK 25: `python3 wiki/test_lint.py`, `python3 wiki/hooks/test_hooks.py`, `python3 wiki/test_ci_workflow.py`, `python3 wiki/lint.py` (must exit `0`), and `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDist --stacktrace`
 - [ ] Task: Conductor - User Manual Verification 'Phase 3: Product Documentation, Vault Updates & Full Verification' (Protocol in workflow.md)
