@@ -7,9 +7,11 @@ plugins {
 import java.text.SimpleDateFormat
 import java.util.Date
 
-fun buildTimestamp(): String {
-    val formatter = SimpleDateFormat("yyyyMMdd-HHmm")
-    return formatter.format(Date())
+val includeBuildTimestamp = (project.findProperty("includeTimestamp") as? String) == "true"
+val resolvedBuildTimestamp: String = if (includeBuildTimestamp) {
+    SimpleDateFormat("yyyyMMdd-HHmm").format(Date())
+} else {
+    "dev"
 }
 
 android {
@@ -23,7 +25,7 @@ android {
         versionCode = 2
         versionName = "1.1"
 
-        buildConfigField("String", "BUILD_TIMESTAMP", "\"${buildTimestamp()}\"")
+        buildConfigField("String", "BUILD_TIMESTAMP", "\"$resolvedBuildTimestamp\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The Allure listener breaks Compose UI tests ("No compose hierarchies found").
@@ -63,7 +65,7 @@ android {
     }
     java {
         toolchain {
-            languageVersion.set(JavaLanguageVersion.of(21))
+            languageVersion.set(JavaLanguageVersion.of(25))
         }
     }
     buildFeatures {
@@ -94,9 +96,13 @@ androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
             val version = output.versionName.get()
-            output.outputFileName.set("app-${variant.name}-v$version-${buildTimestamp()}.apk")
+            output.outputFileName.set("app-${variant.name}-v$version-$resolvedBuildTimestamp.apk")
         }
     }
+}
+
+tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
+    systemProperty("healthjournal.includeTimestamp", includeBuildTimestamp.toString())
 }
 
 ksp {
