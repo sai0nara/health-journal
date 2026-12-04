@@ -390,8 +390,8 @@ fun HistoryScreen(
             entry = entry,
             unitSystem = unitSystem,
             onDismiss = { vitalsEntry = null },
-            onSave = { vitals ->
-                viewModel.updateVitals(entry.entry_id, vitals)
+            onSave = { category, vitals ->
+                viewModel.updateVitalCategory(entry.entry_id, category, vitals)
                 vitalsEntry = null
             }
         )

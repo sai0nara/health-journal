@@ -103,6 +103,23 @@ class VitalsScreenTest {
     }
 
     @Test
+    fun vitalsScreen_fabOnGlucoseTab_opensGlucoseSheetAndSavesOnlyGlucose() {
+        setScreen()
+
+        composeTestRule.onNodeWithTag("vitals_tab_BLOOD_GLUCOSE").performClick()
+        composeTestRule.onNodeWithTag("vitals_fab_log").performClick()
+        composeTestRule.onNodeWithTag("vitals_field_glucose").performTextInput("5.9")
+        composeTestRule.onNodeWithTag("vital_log_save").performScrollTo().performClick()
+
+        coVerify {
+            journalRepository.insert(
+                SELF_PROFILE_ID,
+                match { it.blood_glucose_mmol == 5.9 && it.bp_systolic == null && it.heart_rate_avg == null }
+            )
+        }
+    }
+
+    @Test
     fun vitalsScreen_withEntries_rendersHistoryCardAndDeleteTriggersUndo() {
         val entry = JournalEntry(
             entry_id = "test-e1",

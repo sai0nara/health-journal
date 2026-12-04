@@ -610,13 +610,27 @@ class HistoryScreenTest {
         }
 
         step("Verify the card updated without a reload") {
-            val call = viewModel.updateVitalsCalledWith!!
+            val call = viewModel.updateVitalCategoryCalledWith!!
             assertEquals("card-vitals", call.first)
-            assertEquals(120.0, call.second.bpSystolic!!, 0.001)
-            assertEquals(80.0, call.second.bpDiastolic!!, 0.001)
-            assertEquals(72, call.second.heartRate)
+            assertEquals(com.example.healthjournal.domain.VitalCategory.BLOOD_PRESSURE, call.second)
+            assertEquals(120.0, call.third.bpSystolic!!, 0.001)
+            assertEquals(80.0, call.third.bpDiastolic!!, 0.001)
+            assertEquals(72, call.third.heartRate)
             composeTestRule.onNodeWithTag("entry_vitals_bp").assertTextContains("120/80 mmHg")
             composeTestRule.onNodeWithTag("entry_vitals_action").assertTextContains("Edit vitals")
+        }
+
+        step("Edit glucose via category chip and verify BP chip stays preserved") {
+            composeTestRule.onNodeWithTag("entry_vitals_action").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("vital_category_chip_BLOOD_GLUCOSE").performClick()
+            composeTestRule.waitForIdle()
+            composeTestRule.onNodeWithTag("vitals_field_glucose").performTextInput("5.7")
+            composeTestRule.onNodeWithTag("vitals_save").performClick()
+            composeTestRule.waitForIdle()
+
+            composeTestRule.onNodeWithTag("entry_vitals_bp").assertTextContains("120/80 mmHg")
+            composeTestRule.onNodeWithTag("entry_vitals_glucose").assertTextContains("5.7 mmol/L")
         }
     }
 
@@ -647,6 +661,7 @@ class HistoryScreenTest {
         }
 
         step("Verify nothing was written and no chip appeared") {
+            assertNull(viewModel.updateVitalCategoryCalledWith)
             assertNull(viewModel.updateVitalsCalledWith)
             composeTestRule.onNodeWithTag("entry_vitals_bp").assertDoesNotExist()
         }
