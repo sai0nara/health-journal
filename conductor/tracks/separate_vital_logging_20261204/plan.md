@@ -14,11 +14,11 @@
 
 ## Phase 2: Single-Category Vitals Sheets, First-Field Cursor Auto-Focus & Today 5-Vital Picker
 
-- [~] Task: Add EN/RU localized category titles, picker labels, and time-picker strings with `EnumLabelResTest` parity
-    - [~] Write failing localization / resource parity unit test assertions for dynamic `Log`/`Add`/`Edit` category titles and picker labels in EN and RU (Red)
-    - [ ] Add string resources in `values/strings.xml` and `values-ru/strings.xml` and verify `EnumLabelResTest` passes (Green)
-- [ ] Task: Refactor `VitalsFieldsEditor`, `VitalLogSheet` (with Date + Time picker), and `VitalsEntrySheet` for single-category mode and first-field cursor auto-focus
-    - [ ] Write failing Compose UI tests verifying 5-chip category switching, `BP` + optional `HR` vs single-field visibility, dynamic titles, Date + Time picker preserving `LocalTime` and blocking `>60s` future timestamps, `TextFieldValue` cursor at `TextRange(text.length)` with `FocusRequester` + `ImeAction` traversal (`Next` -> `Next` -> `Done`), TalkBack IME suppression, and `AddEntryScreen` remaining multi-field without auto-focus (Red)
+- [x] Task: Add EN/RU localized category titles, picker labels, and time-picker strings with `EnumLabelResTest` parity be5dd08
+    - [x] Write failing localization / resource parity unit test assertions for dynamic `Log`/`Add`/`Edit` category titles and picker labels in EN and RU (Red)
+    - [x] Add string resources in `values/strings.xml` and `values-ru/strings.xml` and verify `EnumLabelResTest` passes (Green)
+- [~] Task: Refactor `VitalsFieldsEditor`, `VitalLogSheet` (with Date + Time picker), and `VitalsEntrySheet` for single-category mode and first-field cursor auto-focus
+    - [~] Write failing Compose UI tests verifying 5-chip category switching, `BP` + optional `HR` vs single-field visibility, dynamic titles, Date + Time picker preserving `LocalTime` and blocking `>60s` future timestamps, `TextFieldValue` cursor at `TextRange(text.length)` with `FocusRequester` + `ImeAction` traversal (`Next` -> `Next` -> `Done`), TalkBack IME suppression, and `AddEntryScreen` remaining multi-field without auto-focus (Red)
     - [ ] Implement category-scoped `VitalsFieldsEditor` (retaining full 5-vital mode for `AddEntryScreen`), update `VitalLogSheet` and `VitalsEntrySheet` with `SheetValue.Expanded` + 1-frame `FocusRequester` / `TextFieldValue` / `TimePicker`, and wire `HistoryScreen` to `updateVitalCategory` (Green)
     - [ ] Run Compose UI tests on emulator and verify green (Blue)
 - [ ] Task: Implement in-sheet 5-vital picker in `QuickLogBottomSheet` and direct `VitalLogSheet` host on `MainScreen`
