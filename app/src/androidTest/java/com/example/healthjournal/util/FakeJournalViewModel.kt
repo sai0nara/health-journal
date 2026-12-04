@@ -8,6 +8,8 @@ import com.example.healthjournal.data.local.JournalEntry
 import com.example.healthjournal.data.local.ProfileEntity
 import com.example.healthjournal.data.local.SELF_PROFILE_ID
 import com.example.healthjournal.domain.EntryVitals
+import com.example.healthjournal.domain.ValidateVitals
+import com.example.healthjournal.domain.VitalCategory
 import com.example.healthjournal.viewmodel.HealthSyncResult
 import com.example.healthjournal.viewmodel.IJournalViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,6 +46,7 @@ open class FakeJournalViewModel : IJournalViewModel {
     var updateEntryCalledWith: Pair<JournalEntry, Set<String>>? = null
     var updateEntryProfileId: String? = null
     var updateVitalsCalledWith: Pair<String, EntryVitals>? = null
+    var updateVitalCategoryCalledWith: Triple<String, VitalCategory, EntryVitals>? = null
     var entryToReturn: JournalEntry? = null
     var restoredEntryId: String? = null
     var deletedEntriesIds: List<String>? = null
@@ -124,6 +127,33 @@ open class FakeJournalViewModel : IJournalViewModel {
                     blood_glucose_mmol = vitals.bloodGlucoseMmol,
                     body_temperature_c = vitals.bodyTemperatureC,
                     spo2_percent = vitals.spo2Percent
+                )
+            }
+        }
+    }
+
+    override fun updateVitalCategory(entryId: String, category: VitalCategory, vitals: EntryVitals) {
+        updateVitalCategoryCalledWith = Triple(entryId, category, vitals)
+        allEntries.value = allEntries.value.map { entry ->
+            if (entry.entry_id != entryId) {
+                entry
+            } else {
+                val existing = EntryVitals(
+                    bpSystolic = entry.bp_systolic,
+                    bpDiastolic = entry.bp_diastolic,
+                    heartRate = entry.heart_rate_avg,
+                    bloodGlucoseMmol = entry.blood_glucose_mmol,
+                    bodyTemperatureC = entry.body_temperature_c,
+                    spo2Percent = entry.spo2_percent
+                )
+                val merged = ValidateVitals.applyCategoryPatch(existing, vitals, category)
+                entry.copy(
+                    bp_systolic = merged.bpSystolic,
+                    bp_diastolic = merged.bpDiastolic,
+                    heart_rate_avg = merged.heartRate,
+                    blood_glucose_mmol = merged.bloodGlucoseMmol,
+                    body_temperature_c = merged.bodyTemperatureC,
+                    spo2_percent = merged.spo2Percent
                 )
             }
         }

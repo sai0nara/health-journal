@@ -5,12 +5,14 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.healthjournal.data.ActiveProfileProvider
 import com.example.healthjournal.data.JournalRepository
+import com.example.healthjournal.data.logStandaloneVital
 import com.example.healthjournal.data.local.JournalEntry
 import com.example.healthjournal.data.local.SELF_PROFILE_ID
 import com.example.healthjournal.data.local.UnitConverter
 import com.example.healthjournal.data.local.UnitSystem
 import com.example.healthjournal.domain.EntryKindTag
 import com.example.healthjournal.domain.EntryVitals
+import com.example.healthjournal.domain.ValidateVitals
 import com.example.healthjournal.domain.VitalCategory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -111,7 +113,9 @@ class VitalsViewModel(
     private val _selectedMetric = MutableStateFlow(VitalMetricTab.BLOOD_PRESSURE)
     private val _selectedWindow = MutableStateFlow(VitalsTimeWindow.DAYS_30)
     private val _pendingDeletedIds = MutableStateFlow<Set<String>>(emptySet())
+    private val _pendingClearedMetrics = MutableStateFlow<Map<String, Set<VitalMetricTab>>>(emptyMap())
     private val _lastDeletedEntry = MutableStateFlow<JournalEntry?>(null)
+    private val _lastDeletedMetric = MutableStateFlow<VitalMetricTab?>(null)
     private val _isUndoActive = MutableStateFlow(false)
 
     val uiState: StateFlow<VitalsUiState> = combine(
@@ -121,6 +125,7 @@ class VitalsViewModel(
         _selectedMetric,
         _selectedWindow,
         _pendingDeletedIds,
+        _pendingClearedMetrics,
         _isUndoActive,
         _lastDeletedEntry
     ) { args ->
@@ -132,8 +137,10 @@ class VitalsViewModel(
         val window = args[4] as VitalsTimeWindow
         @Suppress("UNCHECKED_CAST")
         val pendingDeleted = args[5] as Set<String>
-        val isUndoActive = args[6] as Boolean
-        val lastDeleted = args[7] as JournalEntry?
+        @Suppress("UNCHECKED_CAST")
+        val pendingCleared = args[6] as Map<String, Set<VitalMetricTab>>
+        val isUndoActive = args[7] as Boolean
+        val lastDeleted = args[8] as JournalEntry?
 
         buildUiState(
             allEntries = allEntries,
@@ -142,6 +149,7 @@ class VitalsViewModel(
             metric = metric,
             window = window,
             pendingDeleted = pendingDeleted,
+            pendingCleared = pendingCleared,
             isUndoActive = isUndoActive,
             lastDeleted = lastDeleted
         )
@@ -162,49 +170,86 @@ class VitalsViewModel(
     fun logVital(vitals: EntryVitals, timestamp: Long = clock()) {
         viewModelScope.launch(dispatcher) {
             val profileId = activeProfileProvider.currentProfileId()
-            val entry = JournalEntry(
-                entry_id = UUID.randomUUID().toString(),
-                profileId = profileId,
-                description = EntryKindTag.VITALS_DESCRIPTION,
-                timestamp = timestamp,
-                bp_systolic = vitals.bpSystolic,
-                bp_diastolic = vitals.bpDiastolic,
-                heart_rate_avg = vitals.heartRate,
-                blood_glucose_mmol = vitals.bloodGlucoseMmol,
-                body_temperature_c = vitals.bodyTemperatureC,
-                spo2_percent = vitals.spo2Percent
-            )
-            journalRepository.insert(profileId, entry)
-            journalRepository.addTag(profileId, entry.entry_id, EntryKindTag.forVitals())
+            journalRepository.logStandaloneVital(profileId, vitals, timestamp)
         }
     }
 
-    fun deleteVital(entry: JournalEntry) {
+    /**
+     * Deletes only [metric]'s column(s) from [entry] when user prose, attachments, or other vitals
+     * remain; soft-deletes the underlying row only when it is an empty standalone vitals entry.
+     */
+    fun deleteVital(entry: JournalEntry, metric: VitalMetricTab = _selectedMetric.value) {
         val entryId = entry.entry_id
-        _pendingDeletedIds.update { it + entryId }
+        val existingVitals = EntryVitals(
+            bpSystolic = entry.bp_systolic,
+            bpDiastolic = entry.bp_diastolic,
+            heartRate = entry.heart_rate_avg,
+            bloodGlucoseMmol = entry.blood_glucose_mmol,
+            bodyTemperatureC = entry.body_temperature_c,
+            spo2Percent = entry.spo2_percent
+        )
+        val clearedVitals = ValidateVitals.clearCategory(existingVitals, metric.toCategory())
+        val hasRemainingContent = clearedVitals.hasAny() ||
+            entry.sleep_hours != null ||
+            !entry.photo_urls.isNullOrEmpty() ||
+            !entry.attachments.isNullOrEmpty() ||
+            (entry.description.isNotBlank() && entry.description != EntryKindTag.VITALS_DESCRIPTION)
+
         _lastDeletedEntry.value = entry
+        _lastDeletedMetric.value = metric
         _isUndoActive.value = true
 
-        viewModelScope.launch(dispatcher) {
-            val profileId = activeProfileProvider.currentProfileId()
-            journalRepository.delete(profileId, entryId)
+        if (hasRemainingContent) {
+            _pendingClearedMetrics.update { map ->
+                map + (entryId to (map[entryId].orEmpty() + metric))
+            }
+            val updatedEntry = entry.copy(
+                bp_systolic = clearedVitals.bpSystolic,
+                bp_diastolic = clearedVitals.bpDiastolic,
+                heart_rate_avg = clearedVitals.heartRate,
+                blood_glucose_mmol = clearedVitals.bloodGlucoseMmol,
+                body_temperature_c = clearedVitals.bodyTemperatureC,
+                spo2_percent = clearedVitals.spo2Percent,
+                isSynced = false,
+                syncStatus = "PENDING_SYNC",
+                lastModified = clock()
+            )
+            viewModelScope.launch(dispatcher) {
+                val profileId = entry.profileId.ifBlank { activeProfileProvider.currentProfileId() }
+                journalRepository.insert(profileId, updatedEntry)
+            }
+        } else {
+            _pendingDeletedIds.update { it + entryId }
+            viewModelScope.launch(dispatcher) {
+                val profileId = entry.profileId.ifBlank { activeProfileProvider.currentProfileId() }
+                journalRepository.delete(profileId, entryId)
+            }
         }
     }
 
     fun undoDelete() {
         val entryToRestore = _lastDeletedEntry.value ?: return
+        val metricToRestore = _lastDeletedMetric.value
         _pendingDeletedIds.update { it - entryToRestore.entry_id }
+        if (metricToRestore != null) {
+            _pendingClearedMetrics.update { map ->
+                val remaining = map[entryToRestore.entry_id].orEmpty() - metricToRestore
+                if (remaining.isEmpty()) map - entryToRestore.entry_id else map + (entryToRestore.entry_id to remaining)
+            }
+        }
         _lastDeletedEntry.value = null
+        _lastDeletedMetric.value = null
         _isUndoActive.value = false
 
         viewModelScope.launch(dispatcher) {
-            val profileId = activeProfileProvider.currentProfileId()
+            val profileId = entryToRestore.profileId.ifBlank { activeProfileProvider.currentProfileId() }
             journalRepository.insert(profileId, entryToRestore)
         }
     }
 
     fun dismissUndo() {
         _lastDeletedEntry.value = null
+        _lastDeletedMetric.value = null
         _isUndoActive.value = false
     }
 
@@ -215,6 +260,7 @@ class VitalsViewModel(
         metric: VitalMetricTab,
         window: VitalsTimeWindow,
         pendingDeleted: Set<String>,
+        pendingCleared: Map<String, Set<VitalMetricTab>>,
         isUndoActive: Boolean,
         lastDeleted: JournalEntry?
     ): VitalsUiState {
@@ -225,6 +271,7 @@ class VitalsViewModel(
             .filter { it.profileId == activeProfile || activeProfile.isEmpty() }
             .filter { it.entry_id !in pendingDeleted }
             .filter { it.timestamp >= windowCutoff }
+            .map { entry -> applyPendingClears(entry, pendingCleared[entry.entry_id]) }
             .sortedBy { it.timestamp }
 
         // Filter and map to VitalPoint per metric
@@ -336,6 +383,32 @@ class VitalsViewModel(
             isUndoActive = isUndoActive,
             lastDeletedEntry = lastDeleted,
             activeProfileId = activeProfile
+        )
+    }
+
+    private fun applyPendingClears(
+        entry: JournalEntry,
+        clearedTabs: Set<VitalMetricTab>?
+    ): JournalEntry {
+        if (clearedTabs.isNullOrEmpty()) return entry
+        var vitals = EntryVitals(
+            bpSystolic = entry.bp_systolic,
+            bpDiastolic = entry.bp_diastolic,
+            heartRate = entry.heart_rate_avg,
+            bloodGlucoseMmol = entry.blood_glucose_mmol,
+            bodyTemperatureC = entry.body_temperature_c,
+            spo2Percent = entry.spo2_percent
+        )
+        clearedTabs.forEach { tab ->
+            vitals = ValidateVitals.clearCategory(vitals, tab.toCategory())
+        }
+        return entry.copy(
+            bp_systolic = vitals.bpSystolic,
+            bp_diastolic = vitals.bpDiastolic,
+            heart_rate_avg = vitals.heartRate,
+            blood_glucose_mmol = vitals.bloodGlucoseMmol,
+            body_temperature_c = vitals.bodyTemperatureC,
+            spo2_percent = vitals.spo2Percent
         )
     }
 

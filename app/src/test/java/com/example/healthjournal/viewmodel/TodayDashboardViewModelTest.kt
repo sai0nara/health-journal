@@ -311,4 +311,43 @@ class TodayDashboardViewModelTest {
         assertEquals("Run #Fitness!", activity[2].summary)
         assertEquals("Journal", activity[3].summary)
     }
+
+    @Test
+    fun `logVital persists standalone entry under active profile and invokes sync hook`() = runTest {
+        every { activeProfileProvider.currentProfileId() } returns "sibling_2"
+        var syncHookCalls = 0
+        val vm = TodayDashboardViewModel(
+            journalRepository = journalRepository,
+            workoutRepository = workoutRepository,
+            measurementRepository = measurementRepository,
+            goalsRepository = goalsRepository,
+            presetRepository = presetRepository,
+            activeProfileProvider = activeProfileProvider,
+            unitSystemFlow = unitSystemFlow,
+            zoneIdProvider = { zoneId },
+            nowMillisProvider = { fixedNowMillis },
+            onVitalSaved = { syncHookCalls++ }
+        )
+
+        vm.logVital(
+            com.example.healthjournal.domain.EntryVitals(bloodGlucoseMmol = 5.6),
+            timestamp = fixedNowMillis - 60_000L
+        )
+        advanceUntilIdle()
+
+        val inserted = io.mockk.slot<JournalEntry>()
+        io.mockk.coVerify(exactly = 1) {
+            journalRepository.insert("sibling_2", capture(inserted))
+        }
+        assertEquals(com.example.healthjournal.domain.EntryKindTag.VITALS_DESCRIPTION, inserted.captured.description)
+        assertEquals("sibling_2", inserted.captured.profileId)
+        assertEquals(5.6, inserted.captured.blood_glucose_mmol!!, 0.001)
+        assertNull(inserted.captured.bp_systolic)
+        assertEquals("PENDING_SYNC", inserted.captured.syncStatus)
+        assertFalse(inserted.captured.isSynced!!)
+        io.mockk.coVerify(exactly = 1) {
+            journalRepository.addTag("sibling_2", inserted.captured.entry_id, com.example.healthjournal.domain.EntryKindTag.HEALTH)
+        }
+        assertEquals(1, syncHookCalls)
+    }
 }

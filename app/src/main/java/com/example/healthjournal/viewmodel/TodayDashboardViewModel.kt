@@ -11,6 +11,7 @@ import com.example.healthjournal.data.GoalsRepository
 import com.example.healthjournal.data.JournalRepository
 import com.example.healthjournal.data.PresetRepository
 import com.example.healthjournal.data.WorkoutRepository
+import com.example.healthjournal.data.logStandaloneVital
 import com.example.healthjournal.data.local.BodyMeasurementEntry
 import com.example.healthjournal.data.local.JournalEntry
 import com.example.healthjournal.data.local.MealLogEntry
@@ -20,6 +21,7 @@ import com.example.healthjournal.data.local.UnitSystem
 import com.example.healthjournal.data.local.WaterLogEntry
 import com.example.healthjournal.data.local.WorkoutPreset
 import com.example.healthjournal.data.local.WorkoutSession
+import com.example.healthjournal.domain.EntryVitals
 import com.example.healthjournal.domain.MealSlot
 import com.example.healthjournal.domain.ValidateEatDiary
 import com.example.healthjournal.util.HtmlPlainText
@@ -120,17 +122,18 @@ data class TodayDashboardUiState(
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class TodayDashboardViewModel(
-    journalRepository: JournalRepository,
+    private val journalRepository: JournalRepository,
     workoutRepository: WorkoutRepository,
     measurementRepository: BodyMeasurementRepository,
     goalsRepository: GoalsRepository,
     presetRepository: PresetRepository,
-    activeProfileProvider: ActiveProfileProvider,
+    private val activeProfileProvider: ActiveProfileProvider,
     private val unitSystemFlow: StateFlow<UnitSystem>,
     private val zoneIdProvider: () -> ZoneId = { ZoneId.systemDefault() },
     private val nowMillisProvider: () -> Long = { System.currentTimeMillis() },
     private val localeProvider: () -> Locale = { Locale.getDefault() },
-    private val eatDiaryRepository: EatDiaryRepository? = null
+    private val eatDiaryRepository: EatDiaryRepository? = null,
+    private val onVitalSaved: () -> Unit = {}
 ) : ViewModel() {
 
     private val nutritionDataFlow = if (eatDiaryRepository == null) {
@@ -213,6 +216,15 @@ class TodayDashboardViewModel(
     fun currentMealSlot(): MealSlot {
         val zdt = Instant.ofEpochMilli(nowMillisProvider()).atZone(zoneIdProvider())
         return ValidateEatDiary.defaultSlotForHourMinute(zdt.hour, zdt.minute)
+    }
+
+    /** Persists a standalone vital log directly from the Today dashboard for the active profile. */
+    fun logVital(vitals: EntryVitals, timestamp: Long = nowMillisProvider()) {
+        viewModelScope.launch {
+            val profileId = activeProfileProvider.currentProfileId()
+            journalRepository.logStandaloneVital(profileId, vitals, timestamp)
+            onVitalSaved()
+        }
     }
 
     private fun buildUiState(
@@ -505,7 +517,8 @@ class TodayDashboardViewModel(
         private val presetRepository: PresetRepository,
         private val activeProfileProvider: ActiveProfileProvider,
         private val unitSystemFlow: StateFlow<UnitSystem>,
-        private val eatDiaryRepository: EatDiaryRepository? = null
+        private val eatDiaryRepository: EatDiaryRepository? = null,
+        private val onVitalSaved: () -> Unit = {}
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -518,7 +531,8 @@ class TodayDashboardViewModel(
                     presetRepository = presetRepository,
                     activeProfileProvider = activeProfileProvider,
                     unitSystemFlow = unitSystemFlow,
-                    eatDiaryRepository = eatDiaryRepository
+                    eatDiaryRepository = eatDiaryRepository,
+                    onVitalSaved = onVitalSaved
                 ) as T
             }
             throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")

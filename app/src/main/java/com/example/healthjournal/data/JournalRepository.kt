@@ -5,7 +5,10 @@ import com.example.healthjournal.data.local.DeletedEntry
 import com.example.healthjournal.data.local.EntryTagCrossRef
 import com.example.healthjournal.data.local.JournalDao
 import com.example.healthjournal.data.local.JournalEntry
+import com.example.healthjournal.domain.EntryKindTag
+import com.example.healthjournal.domain.EntryVitals
 import com.example.healthjournal.domain.TagIdentity
+import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -250,4 +253,29 @@ class JournalRepository(
 
     suspend fun getTagsForEntry(profileId: String, entryId: String): List<String> =
         journalDao.getTagsForEntry(profileId, entryId)
+}
+
+/** Inserts a standalone vitals [JournalEntry] with `#Health` tag and `PENDING_SYNC` status. */
+suspend fun JournalRepository.logStandaloneVital(
+    profileId: String,
+    vitals: EntryVitals,
+    timestamp: Long
+) {
+    val entry = JournalEntry(
+        entry_id = UUID.randomUUID().toString(),
+        profileId = profileId,
+        description = EntryKindTag.VITALS_DESCRIPTION,
+        timestamp = timestamp,
+        lastModified = timestamp,
+        bp_systolic = vitals.bpSystolic,
+        bp_diastolic = vitals.bpDiastolic,
+        heart_rate_avg = vitals.heartRate,
+        blood_glucose_mmol = vitals.bloodGlucoseMmol,
+        body_temperature_c = vitals.bodyTemperatureC,
+        spo2_percent = vitals.spo2Percent,
+        isSynced = false,
+        syncStatus = "PENDING_SYNC"
+    )
+    insert(profileId, entry)
+    addTag(profileId, entry.entry_id, EntryKindTag.forVitals())
 }

@@ -906,6 +906,135 @@ class JournalViewModelTest {
     }
 
     @Test
+    fun updateVitalCategory_glucose_preservesExistingVitals_andMarksPendingSync() = runTest {
+        val existing = JournalEntry(
+            entry_id = "cat-1",
+            description = "Checkup",
+            profileId = SELF_PROFILE_ID,
+            bp_systolic = 120.0,
+            bp_diastolic = 80.0,
+            heart_rate_avg = 72,
+            body_temperature_c = 36.6,
+            spo2_percent = 98,
+            isSynced = true,
+            syncStatus = "SYNCED"
+        )
+        coEvery { repository.getEntryById("cat-1") } returns existing
+        val inserted = slot<JournalEntry>()
+        coEvery { repository.insert(SELF_PROFILE_ID, capture(inserted)) } returns Unit
+        coEvery { repository.addTag(any<String>(), any(), any()) } returns Unit
+
+        viewModel.updateVitalCategory(
+            "cat-1",
+            com.example.healthjournal.domain.VitalCategory.BLOOD_GLUCOSE,
+            EntryVitals(bloodGlucoseMmol = 5.8)
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val saved = inserted.captured
+        assertEquals(120.0, saved.bp_systolic!!, 0.001)
+        assertEquals(80.0, saved.bp_diastolic!!, 0.001)
+        assertEquals(72, saved.heart_rate_avg)
+        assertEquals(5.8, saved.blood_glucose_mmol!!, 0.001)
+        assertEquals(36.6, saved.body_temperature_c!!, 0.001)
+        assertEquals(98, saved.spo2_percent)
+        assertEquals("PENDING_SYNC", saved.syncStatus)
+        assertFalse(saved.isSynced!!)
+        coVerify(exactly = 1) {
+            repository.addTag(SELF_PROFILE_ID, "cat-1", com.example.healthjournal.domain.EntryKindTag.HEALTH)
+        }
+        verify { SyncManager.enqueuePeriodicSync(any()) }
+    }
+
+    @Test
+    fun updateVitalCategory_bloodPressure_updatesBpAndOptionalHr_andPreservesGlucose() = runTest {
+        val existing = JournalEntry(
+            entry_id = "cat-2",
+            description = "Morning",
+            profileId = SELF_PROFILE_ID,
+            blood_glucose_mmol = 5.3
+        )
+        coEvery { repository.getEntryById("cat-2") } returns existing
+        val inserted = slot<JournalEntry>()
+        coEvery { repository.insert(SELF_PROFILE_ID, capture(inserted)) } returns Unit
+        coEvery { repository.addTag(any<String>(), any(), any()) } returns Unit
+
+        viewModel.updateVitalCategory(
+            "cat-2",
+            com.example.healthjournal.domain.VitalCategory.BLOOD_PRESSURE,
+            EntryVitals(bpSystolic = 118.0, bpDiastolic = 76.0, heartRate = 65)
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val saved = inserted.captured
+        assertEquals(118.0, saved.bp_systolic!!, 0.001)
+        assertEquals(76.0, saved.bp_diastolic!!, 0.001)
+        assertEquals(65, saved.heart_rate_avg)
+        assertEquals(5.3, saved.blood_glucose_mmol!!, 0.001)
+    }
+
+    @Test
+    fun updateVitalCategory_clearingLastVital_removesAutoHealthTag_unlessInlineOrSleepExists() = runTest {
+        val noInline = JournalEntry(
+            entry_id = "cat-clear-auto",
+            description = "Checkup",
+            profileId = SELF_PROFILE_ID,
+            spo2_percent = 98
+        )
+        coEvery { repository.getEntryById("cat-clear-auto") } returns noInline
+        coEvery { repository.insert(SELF_PROFILE_ID, any()) } returns Unit
+        coEvery { repository.removeTag(any<String>(), any(), any()) } returns Unit
+
+        viewModel.updateVitalCategory(
+            "cat-clear-auto",
+            com.example.healthjournal.domain.VitalCategory.SPO2,
+            EntryVitals()
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) {
+            repository.removeTag(SELF_PROFILE_ID, "cat-clear-auto", com.example.healthjournal.domain.EntryKindTag.HEALTH)
+        }
+
+        // Inline #Health in description preserves tag
+        val withInline = JournalEntry(
+            entry_id = "cat-clear-inline",
+            description = "Checkup #Health",
+            profileId = SELF_PROFILE_ID,
+            spo2_percent = 98
+        )
+        coEvery { repository.getEntryById("cat-clear-inline") } returns withInline
+        viewModel.updateVitalCategory(
+            "cat-clear-inline",
+            com.example.healthjournal.domain.VitalCategory.SPO2,
+            EntryVitals()
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 0) {
+            repository.removeTag(SELF_PROFILE_ID, "cat-clear-inline", any())
+        }
+
+        // Sleep present preserves tag
+        val withSleep = JournalEntry(
+            entry_id = "cat-clear-sleep",
+            description = "Checkup",
+            profileId = SELF_PROFILE_ID,
+            spo2_percent = 98,
+            sleep_hours = 7.2f
+        )
+        coEvery { repository.getEntryById("cat-clear-sleep") } returns withSleep
+        viewModel.updateVitalCategory(
+            "cat-clear-sleep",
+            com.example.healthjournal.domain.VitalCategory.SPO2,
+            EntryVitals()
+        )
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 0) {
+            repository.removeTag(SELF_PROFILE_ID, "cat-clear-sleep", any())
+        }
+    }
+
+    @Test
     fun addEntry_persistsManualVitals() = runTest {
         val inserted = slot<JournalEntry>()
         coEvery { repository.insert(SELF_PROFILE_ID, capture(inserted)) } returns Unit
