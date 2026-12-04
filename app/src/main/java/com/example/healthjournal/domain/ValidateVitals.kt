@@ -44,6 +44,15 @@ enum class VitalField {
     SPO2
 }
 
+/** Canonical single-category vital groups in cardiovascular-first display order. */
+enum class VitalCategory {
+    BLOOD_PRESSURE,
+    HEART_RATE,
+    BLOOD_GLUCOSE,
+    BODY_TEMPERATURE,
+    SPO2
+}
+
 sealed interface VitalsError {
     data object InvalidFormat : VitalsError
     data object IntegerRequired : VitalsError
@@ -65,23 +74,52 @@ object ValidateVitals {
         val errors = linkedMapOf<VitalField, VitalsError>()
         validateBloodPressure(input, errors)
         validateIntegerField(input.heartRate, VitalField.HEART_RATE, HEART_RATE_RANGE, errors)
-        validateDecimalField(
-            raw = input.glucose,
-            field = VitalField.GLUCOSE,
-            range = GLUCOSE_RANGE,
-            errors = errors
-        ) { value ->
-            if (unitSystem == UnitSystem.IMPERIAL) UnitConverter.mgdlToMmol(value) else value
-        }
-        validateDecimalField(
-            raw = input.temperature,
-            field = VitalField.TEMPERATURE,
-            range = TEMPERATURE_RANGE,
-            errors = errors
-        ) { value ->
-            if (unitSystem == UnitSystem.IMPERIAL) UnitConverter.fahrenheitToCelsius(value) else value
-        }
+        validateGlucose(input.glucose, unitSystem, errors)
+        validateTemperature(input.temperature, unitSystem, errors)
         validateIntegerField(input.spo2, VitalField.SPO2, SPO2_RANGE, errors)
+        return errors
+    }
+
+    /** Returns the ordered [VitalField]s editable under [category]. */
+    fun fieldsFor(category: VitalCategory): List<VitalField> = when (category) {
+        VitalCategory.BLOOD_PRESSURE -> listOf(
+            VitalField.SYSTOLIC,
+            VitalField.DIASTOLIC,
+            VitalField.HEART_RATE
+        )
+        VitalCategory.HEART_RATE -> listOf(VitalField.HEART_RATE)
+        VitalCategory.BLOOD_GLUCOSE -> listOf(VitalField.GLUCOSE)
+        VitalCategory.BODY_TEMPERATURE -> listOf(VitalField.TEMPERATURE)
+        VitalCategory.SPO2 -> listOf(VitalField.SPO2)
+    }
+
+    /** Validates strictly the fields belonging to [category], ignoring inactive categories. */
+    fun validateCategory(
+        input: VitalsInput,
+        category: VitalCategory,
+        unitSystem: UnitSystem
+    ): Map<VitalField, VitalsError> {
+        val errors = linkedMapOf<VitalField, VitalsError>()
+        when (category) {
+            VitalCategory.BLOOD_PRESSURE -> {
+                if (input.systolic.isBlank() && input.diastolic.isBlank() && input.heartRate.isNotBlank()) {
+                    errors[VitalField.SYSTOLIC] = VitalsError.BloodPressurePairRequired
+                    errors[VitalField.DIASTOLIC] = VitalsError.BloodPressurePairRequired
+                } else {
+                    validateBloodPressure(input, errors)
+                }
+                validateIntegerField(input.heartRate, VitalField.HEART_RATE, HEART_RATE_RANGE, errors)
+            }
+            VitalCategory.HEART_RATE -> validateIntegerField(
+                input.heartRate,
+                VitalField.HEART_RATE,
+                HEART_RATE_RANGE,
+                errors
+            )
+            VitalCategory.BLOOD_GLUCOSE -> validateGlucose(input.glucose, unitSystem, errors)
+            VitalCategory.BODY_TEMPERATURE -> validateTemperature(input.temperature, unitSystem, errors)
+            VitalCategory.SPO2 -> validateIntegerField(input.spo2, VitalField.SPO2, SPO2_RANGE, errors)
+        }
         return errors
     }
 
@@ -92,21 +130,137 @@ object ValidateVitals {
             bpSystolic = parseDecimal(input.systolic),
             bpDiastolic = parseDecimal(input.diastolic),
             heartRate = input.heartRate.trim().toIntOrNull(),
-            bloodGlucoseMmol = parseDecimal(input.glucose)?.let { value ->
-                round(
-                    if (unitSystem == UnitSystem.IMPERIAL) UnitConverter.mgdlToMmol(value) else value,
-                    scale = 2
-                )
-            },
-            bodyTemperatureC = parseDecimal(input.temperature)?.let { value ->
-                round(
-                    if (unitSystem == UnitSystem.IMPERIAL) UnitConverter.fahrenheitToCelsius(value) else value,
-                    scale = 1
-                )
-            },
+            bloodGlucoseMmol = parseCanonicalGlucose(input.glucose, unitSystem),
+            bodyTemperatureC = parseCanonicalTemperature(input.temperature, unitSystem),
             spo2Percent = input.spo2.trim().toIntOrNull()
         )
     }
+
+    /**
+     * Validates strictly [category] and converts its fields to canonical metric [EntryVitals],
+     * leaving all inactive categories null. Returns null when validation fails.
+     */
+    fun toCategoryEntryVitals(
+        input: VitalsInput,
+        category: VitalCategory,
+        unitSystem: UnitSystem
+    ): EntryVitals? {
+        if (validateCategory(input, category, unitSystem).isNotEmpty()) return null
+
+        return when (category) {
+            VitalCategory.BLOOD_PRESSURE -> EntryVitals(
+                bpSystolic = parseDecimal(input.systolic),
+                bpDiastolic = parseDecimal(input.diastolic),
+                heartRate = input.heartRate.trim().toIntOrNull()
+            )
+            VitalCategory.HEART_RATE -> EntryVitals(
+                heartRate = input.heartRate.trim().toIntOrNull()
+            )
+            VitalCategory.BLOOD_GLUCOSE -> EntryVitals(
+                bloodGlucoseMmol = parseCanonicalGlucose(input.glucose, unitSystem)
+            )
+            VitalCategory.BODY_TEMPERATURE -> EntryVitals(
+                bodyTemperatureC = parseCanonicalTemperature(input.temperature, unitSystem)
+            )
+            VitalCategory.SPO2 -> EntryVitals(
+                spo2Percent = input.spo2.trim().toIntOrNull()
+            )
+        }
+    }
+
+    /** Replaces only [category]'s columns on [existing] with [patch], preserving all others. */
+    fun applyCategoryPatch(
+        existing: EntryVitals,
+        patch: EntryVitals,
+        category: VitalCategory
+    ): EntryVitals = when (category) {
+        VitalCategory.BLOOD_PRESSURE -> existing.copy(
+            bpSystolic = patch.bpSystolic,
+            bpDiastolic = patch.bpDiastolic,
+            heartRate = patch.heartRate
+        )
+        VitalCategory.HEART_RATE -> existing.copy(heartRate = patch.heartRate)
+        VitalCategory.BLOOD_GLUCOSE -> existing.copy(bloodGlucoseMmol = patch.bloodGlucoseMmol)
+        VitalCategory.BODY_TEMPERATURE -> existing.copy(bodyTemperatureC = patch.bodyTemperatureC)
+        VitalCategory.SPO2 -> existing.copy(spo2Percent = patch.spo2Percent)
+    }
+
+    /**
+     * Clears only [category]'s own columns on [existing]. Clearing [VitalCategory.BLOOD_PRESSURE]
+     * removes systolic/diastolic while preserving [EntryVitals.heartRate].
+     */
+    fun clearCategory(existing: EntryVitals, category: VitalCategory): EntryVitals = when (category) {
+        VitalCategory.BLOOD_PRESSURE -> existing.copy(bpSystolic = null, bpDiastolic = null)
+        VitalCategory.HEART_RATE -> existing.copy(heartRate = null)
+        VitalCategory.BLOOD_GLUCOSE -> existing.copy(bloodGlucoseMmol = null)
+        VitalCategory.BODY_TEMPERATURE -> existing.copy(bodyTemperatureC = null)
+        VitalCategory.SPO2 -> existing.copy(spo2Percent = null)
+    }
+
+    /** True when [vitals] has a complete value stored for [category]. */
+    fun hasCategoryValue(vitals: EntryVitals, category: VitalCategory): Boolean = when (category) {
+        VitalCategory.BLOOD_PRESSURE -> vitals.bpSystolic != null && vitals.bpDiastolic != null
+        VitalCategory.HEART_RATE -> vitals.heartRate != null
+        VitalCategory.BLOOD_GLUCOSE -> vitals.bloodGlucoseMmol != null
+        VitalCategory.BODY_TEMPERATURE -> vitals.bodyTemperatureC != null
+        VitalCategory.SPO2 -> vitals.spo2Percent != null
+    }
+
+    /** True when all editable fields for [category] in [input] are blank. */
+    fun isCategoryBlank(input: VitalsInput, category: VitalCategory): Boolean = when (category) {
+        VitalCategory.BLOOD_PRESSURE ->
+            input.systolic.isBlank() && input.diastolic.isBlank() && input.heartRate.isBlank()
+        VitalCategory.HEART_RATE -> input.heartRate.isBlank()
+        VitalCategory.BLOOD_GLUCOSE -> input.glucose.isBlank()
+        VitalCategory.BODY_TEMPERATURE -> input.temperature.isBlank()
+        VitalCategory.SPO2 -> input.spo2.isBlank()
+    }
+
+    /** Returns the first populated [VitalCategory] in canonical order, or [VitalCategory.BLOOD_PRESSURE]. */
+    fun firstPopulatedCategory(vitals: EntryVitals): VitalCategory =
+        VitalCategory.entries.firstOrNull { hasCategoryValue(vitals, it) } ?: VitalCategory.BLOOD_PRESSURE
+
+    private fun validateGlucose(
+        raw: String,
+        unitSystem: UnitSystem,
+        errors: MutableMap<VitalField, VitalsError>
+    ) = validateDecimalField(
+        raw = raw,
+        field = VitalField.GLUCOSE,
+        range = GLUCOSE_RANGE,
+        errors = errors
+    ) { value ->
+        if (unitSystem == UnitSystem.IMPERIAL) UnitConverter.mgdlToMmol(value) else value
+    }
+
+    private fun validateTemperature(
+        raw: String,
+        unitSystem: UnitSystem,
+        errors: MutableMap<VitalField, VitalsError>
+    ) = validateDecimalField(
+        raw = raw,
+        field = VitalField.TEMPERATURE,
+        range = TEMPERATURE_RANGE,
+        errors = errors
+    ) { value ->
+        if (unitSystem == UnitSystem.IMPERIAL) UnitConverter.fahrenheitToCelsius(value) else value
+    }
+
+    private fun parseCanonicalGlucose(raw: String, unitSystem: UnitSystem): Double? =
+        parseDecimal(raw)?.let { value ->
+            round(
+                if (unitSystem == UnitSystem.IMPERIAL) UnitConverter.mgdlToMmol(value) else value,
+                scale = 2
+            )
+        }
+
+    private fun parseCanonicalTemperature(raw: String, unitSystem: UnitSystem): Double? =
+        parseDecimal(raw)?.let { value ->
+            round(
+                if (unitSystem == UnitSystem.IMPERIAL) UnitConverter.fahrenheitToCelsius(value) else value,
+                scale = 1
+            )
+        }
 
     fun formatVitals(vitals: EntryVitals, unitSystem: UnitSystem): VitalsInput {
         return VitalsInput(

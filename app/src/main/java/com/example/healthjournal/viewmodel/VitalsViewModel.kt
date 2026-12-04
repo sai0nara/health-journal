@@ -11,6 +11,7 @@ import com.example.healthjournal.data.local.UnitConverter
 import com.example.healthjournal.data.local.UnitSystem
 import com.example.healthjournal.domain.EntryKindTag
 import com.example.healthjournal.domain.EntryVitals
+import com.example.healthjournal.domain.VitalCategory
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,13 +31,29 @@ import kotlin.math.roundToInt
 
 enum class VitalMetricTab(val label: String, val metricUnit: String, val imperialUnit: String = metricUnit) {
     BLOOD_PRESSURE("Blood Pressure", "mmHg", "mmHg"),
-    BLOOD_GLUCOSE("Blood Glucose", "mmol/L", "mg/dL"),
     HEART_RATE("Heart Rate", "bpm", "bpm"),
+    BLOOD_GLUCOSE("Blood Glucose", "mmol/L", "mg/dL"),
     BODY_TEMPERATURE("Temperature", "°C", "°F"),
     SPO2("Oxygen Saturation", "%", "%");
 
     fun unit(unitSystem: UnitSystem): String =
         if (unitSystem == UnitSystem.IMPERIAL) imperialUnit else metricUnit
+
+    fun toCategory(): VitalCategory = when (this) {
+        BLOOD_PRESSURE -> VitalCategory.BLOOD_PRESSURE
+        HEART_RATE -> VitalCategory.HEART_RATE
+        BLOOD_GLUCOSE -> VitalCategory.BLOOD_GLUCOSE
+        BODY_TEMPERATURE -> VitalCategory.BODY_TEMPERATURE
+        SPO2 -> VitalCategory.SPO2
+    }
+}
+
+fun VitalCategory.toMetricTab(): VitalMetricTab = when (this) {
+    VitalCategory.BLOOD_PRESSURE -> VitalMetricTab.BLOOD_PRESSURE
+    VitalCategory.HEART_RATE -> VitalMetricTab.HEART_RATE
+    VitalCategory.BLOOD_GLUCOSE -> VitalMetricTab.BLOOD_GLUCOSE
+    VitalCategory.BODY_TEMPERATURE -> VitalMetricTab.BODY_TEMPERATURE
+    VitalCategory.SPO2 -> VitalMetricTab.SPO2
 }
 
 enum class VitalsTimeWindow(val label: String, val durationMs: Long?) {

@@ -62,6 +62,20 @@ class VitalsViewModelTest {
     }
 
     @Test
+    fun vitalMetricTab_followsCanonicalCardiovascularFirstOrder() {
+        assertEquals(
+            listOf(
+                VitalMetricTab.BLOOD_PRESSURE,
+                VitalMetricTab.HEART_RATE,
+                VitalMetricTab.BLOOD_GLUCOSE,
+                VitalMetricTab.BODY_TEMPERATURE,
+                VitalMetricTab.SPO2
+            ),
+            VitalMetricTab.entries
+        )
+    }
+
+    @Test
     fun initialState_defaultsToBloodPressure_30Days_andEmptyWhenNoData() = runTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
