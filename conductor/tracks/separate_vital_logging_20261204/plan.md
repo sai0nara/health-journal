@@ -2,12 +2,12 @@
 
 ## Phase 1: Domain Category Model, ViewModel Partial Patching & Non-Destructive Deletion
 
-- [ ] Task: Reorder `VitalMetricTab` and add category-scoped validation, conversion, and initial-category resolution in `ValidateVitals`
-    - [ ] Write failing unit tests for canonical 5-category order (`Blood Pressure`, `Heart Rate`, `Blood Glucose`, `Body Temperature`, `SpO2`), single-category validation/conversion (`BP` + optional `HR` vs strict 1-field `HR`/`Glucose`/`Temperature`/`SpO2`), nulling inactive categories, and first-populated category resolution (Red)
-    - [ ] Update `VitalMetricTab` ordering and implement category-scoped helpers in `ValidateVitals` (Green)
-    - [ ] Refactor and verify JVM unit tests pass
-- [ ] Task: Implement non-destructive category deletion in `VitalsViewModel`, partial category patching in `JournalViewModel`, and direct `logVital` in `TodayDashboardViewModel`
-    - [ ] Write failing unit tests for `VitalsViewModel.deleteVital` column-clear vs orphan-row soft-delete + 5s Undo, `JournalViewModel.updateVitalCategory` partial patching + `#Health` tag cleanup, and `TodayDashboardViewModel.logVital` active-profile persistence + sync marking (Red)
+- [x] Task: Reorder `VitalMetricTab` and add category-scoped validation, conversion, and initial-category resolution in `ValidateVitals` eb7f17a
+    - [x] Write failing unit tests for canonical 5-category order (`Blood Pressure`, `Heart Rate`, `Blood Glucose`, `Body Temperature`, `SpO2`), single-category validation/conversion (`BP` + optional `HR` vs strict 1-field `HR`/`Glucose`/`Temperature`/`SpO2`), nulling inactive categories, and first-populated category resolution (Red)
+    - [x] Update `VitalMetricTab` ordering and implement category-scoped helpers in `ValidateVitals` (Green)
+    - [x] Refactor and verify JVM unit tests pass
+- [~] Task: Implement non-destructive category deletion in `VitalsViewModel`, partial category patching in `JournalViewModel`, and direct `logVital` in `TodayDashboardViewModel`
+    - [~] Write failing unit tests for `VitalsViewModel.deleteVital` column-clear vs orphan-row soft-delete + 5s Undo, `JournalViewModel.updateVitalCategory` partial patching + `#Health` tag cleanup, and `TodayDashboardViewModel.logVital` active-profile persistence + sync marking (Red)
     - [ ] Implement non-destructive `deleteVital` in `VitalsViewModel`, `updateVitalCategory` in `IJournalViewModel` / `JournalViewModel` (and test fakes), and `logVital` in `TodayDashboardViewModel` (Green)
     - [ ] Refactor shared vitals-entry creation logic and verify >80% unit test coverage
 - [ ] Task: Conductor - User Manual Verification 'Phase 1: Domain Category Model, ViewModel Partial Patching & Non-Destructive Deletion' (Protocol in workflow.md)
