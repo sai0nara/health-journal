@@ -1,6 +1,6 @@
 # Implementation Plan: Separate Vital Logging & First-Field Cursor Auto-Focus
 
-## Phase 1: Domain Category Model, ViewModel Partial Patching & Non-Destructive Deletion
+## Phase 1: Domain Category Model, ViewModel Partial Patching & Non-Destructive Deletion [checkpoint: 70270fb]
 
 - [x] Task: Reorder `VitalMetricTab` and add category-scoped validation, conversion, and initial-category resolution in `ValidateVitals` eb7f17a
     - [x] Write failing unit tests for canonical 5-category order (`Blood Pressure`, `Heart Rate`, `Blood Glucose`, `Body Temperature`, `SpO2`), single-category validation/conversion (`BP` + optional `HR` vs strict 1-field `HR`/`Glucose`/`Temperature`/`SpO2`), nulling inactive categories, and first-populated category resolution (Red)
@@ -10,12 +10,12 @@
     - [x] Write failing unit tests for `VitalsViewModel.deleteVital` column-clear vs orphan-row soft-delete + 5s Undo, `JournalViewModel.updateVitalCategory` partial patching + `#Health` tag cleanup, and `TodayDashboardViewModel.logVital` active-profile persistence + sync marking (Red)
     - [x] Implement non-destructive `deleteVital` in `VitalsViewModel`, `updateVitalCategory` in `IJournalViewModel` / `JournalViewModel` (and test fakes), and `logVital` in `TodayDashboardViewModel` (Green)
     - [x] Refactor shared vitals-entry creation logic and verify >80% unit test coverage
-- [ ] Task: Conductor - User Manual Verification 'Phase 1: Domain Category Model, ViewModel Partial Patching & Non-Destructive Deletion' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 1: Domain Category Model, ViewModel Partial Patching & Non-Destructive Deletion' (Protocol in workflow.md)
 
 ## Phase 2: Single-Category Vitals Sheets, First-Field Cursor Auto-Focus & Today 5-Vital Picker
 
-- [ ] Task: Add EN/RU localized category titles, picker labels, and time-picker strings with `EnumLabelResTest` parity
-    - [ ] Write failing localization / resource parity unit test assertions for dynamic `Log`/`Add`/`Edit` category titles and picker labels in EN and RU (Red)
+- [~] Task: Add EN/RU localized category titles, picker labels, and time-picker strings with `EnumLabelResTest` parity
+    - [~] Write failing localization / resource parity unit test assertions for dynamic `Log`/`Add`/`Edit` category titles and picker labels in EN and RU (Red)
     - [ ] Add string resources in `values/strings.xml` and `values-ru/strings.xml` and verify `EnumLabelResTest` passes (Green)
 - [ ] Task: Refactor `VitalsFieldsEditor`, `VitalLogSheet` (with Date + Time picker), and `VitalsEntrySheet` for single-category mode and first-field cursor auto-focus
     - [ ] Write failing Compose UI tests verifying 5-chip category switching, `BP` + optional `HR` vs single-field visibility, dynamic titles, Date + Time picker preserving `LocalTime` and blocking `>60s` future timestamps, `TextFieldValue` cursor at `TextRange(text.length)` with `FocusRequester` + `ImeAction` traversal (`Next` -> `Next` -> `Done`), TalkBack IME suppression, and `AddEntryScreen` remaining multi-field without auto-focus (Red)
