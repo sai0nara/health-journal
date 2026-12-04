@@ -556,6 +556,22 @@
 
     <!-- Vitals & Trends -->
     <string name="vital_log_sheet_title">Записать показатель</string>
+    <string name="vital_log_title_bp">Записать давление</string>
+    <string name="vital_log_title_hr">Записать пульс</string>
+    <string name="vital_log_title_glucose">Записать глюкозу крови</string>
+    <string name="vital_log_title_temperature">Записать температуру тела</string>
+    <string name="vital_log_title_spo2">Записать SpO2</string>
+    <string name="vital_add_title_bp">Добавить давление</string>
+    <string name="vital_add_title_hr">Добавить пульс</string>
+    <string name="vital_add_title_glucose">Добавить глюкозу крови</string>
+    <string name="vital_add_title_temperature">Добавить температуру тела</string>
+    <string name="vital_add_title_spo2">Добавить SpO2</string>
+    <string name="vital_edit_title_bp">Изменить давление</string>
+    <string name="vital_edit_title_hr">Изменить пульс</string>
+    <string name="vital_edit_title_glucose">Изменить глюкозу крови</string>
+    <string name="vital_edit_title_temperature">Изменить температуру тела</string>
+    <string name="vital_edit_title_spo2">Изменить SpO2</string>
+    <string name="vitals_cd_pick_time">Выбрать время</string>
     <string name="vitals_chart_empty">Нет записей за этот период</string>
     <string name="vitals_chart_content_description">График динамики: %1$s, точек: %2$d</string>
     <string name="vitals_chart_daily_mean">Среднесуточное (N=%1$d, диапазон: %2$s - %3$s)</string>
@@ -617,6 +633,8 @@
     <string name="today_quick_log_presets">Пресеты тренировок</string>
     <string name="today_quick_log_manage_presets">Управление пресетами</string>
     <string name="today_quick_log_vitals">Записать показатели</string>
+    <string name="quick_log_vitals_picker_title">Выберите показатель</string>
+    <string name="quick_log_vitals_back_cd">Назад к быстрой записи</string>
     <string name="today_quick_log_workout">Начать тренировку</string>
     <string name="today_quick_log_measurement">Записать замер</string>
     <string name="today_quick_log_meal">Добавить приём пищи</string>
