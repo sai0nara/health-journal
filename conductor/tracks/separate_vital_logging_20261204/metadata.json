@@ -1,0 +1,8 @@
+{
+  "track_id": "separate_vital_logging_20261204",
+  "type": "feature",
+  "status": "new",
+  "created_at": "2026-12-04T17:26:00Z",
+  "updated_at": "2026-12-04T17:26:00Z",
+  "description": "Separate vital logging per category (Blood Pressure + optional Heart Rate, standalone HR, Glucose, Temperature, SpO2) with Today Quick-Log 5-vital picker and first-field cursor auto-focus"
+}
