@@ -2,7 +2,7 @@
 
 > The JVM test stack under `app/src/test` — fast, framework-level tests that run without a device.
 
-Last updated: 2026-11-09
+Last updated: 2026-12-02
 
 ## What this stack is
 
@@ -10,7 +10,7 @@ Last updated: 2026-11-09
 and kotlinx-coroutines-test for coroutine control, declared in the module build
 file's `testImplementation` dependencies. These tests exercise ViewModels, domain
 logic, sync merges/payloads, and export/restore internals without an emulator or
-device.
+device, executing on the JDK 25 toolchain both locally and in `.github/workflows/ci.yml`.
 
 This is one of **two test stacks** and must not be confused with the instrumented
 stack described in [[instrumented]]. Roughly: logic that can run on the JVM lives
@@ -43,6 +43,7 @@ in place.
 - `app/src/test/java/com/example/healthjournal/data` — repository and profile-lifecycle tests live here, including active-profile flow switching, explicit-profile journal/personal-card/measurement/workout/preset writes, and profile erase rules.
 - `app/src/test/java/com/example/healthjournal/viewmodel` — also covers `ProfileViewModel` lifecycle/error state, captured-profile journal/personal-card/measurement/workout/preset saves, Health Connect target capture, foreign-entry rejection, and the preset editor's saving flag alongside the existing screen ViewModel suites.
 - `app/src/test/java/com/example/healthjournal/domain` — workout/manual-log validation and swipe-to-archive policy tests live here.
-- `app/build.gradle.kts` — the JVM test dependencies.
+- `app/build.gradle.kts` — the JVM test dependencies and JDK 25 toolchain.
+- `.github/workflows/ci.yml` — runs `:app:testDebugUnitTest` automatically on PRs and `main` pushes.
 
 Back to [[overview]]

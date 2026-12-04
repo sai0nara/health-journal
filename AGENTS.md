@@ -25,10 +25,10 @@ Aim for >80% coverage and UI tests on every user-facing feature.
 
 ## Building & testing
 
-`JAVA_HOME` must point at a JDK 21; every Gradle command needs it:
+`JAVA_HOME` must point at a JDK 25; every Gradle command needs it:
 
 ```sh
-export JAVA_HOME=/opt/homebrew/Cellar/openjdk@21/21.0.10/libexec/openjdk.jdk/Contents/Home
+export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
 ```
 
 - Build: `./gradlew build`

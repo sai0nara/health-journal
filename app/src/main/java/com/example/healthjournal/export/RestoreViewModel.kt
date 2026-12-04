@@ -249,12 +249,10 @@ class RestoreViewModel(
 }
 
 private fun resolveCacheDir(application: Application): File {
-    val dir = runCatching { application.cacheDir }.getOrNull()
-    return if (dir != null && dir.path.isNotBlank()) {
-        dir
-    } else {
-        File(System.getProperty("java.io.tmpdir") ?: ".")
-    }
+    val dir = runCatching {
+        application.cacheDir?.takeIf { !it.path.isNullOrBlank() }
+    }.getOrNull()
+    return dir ?: File(System.getProperty("java.io.tmpdir") ?: ".")
 }
 
 private const val WORK_NAME = "restore_backup"
