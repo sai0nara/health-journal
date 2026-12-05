@@ -27,10 +27,10 @@
     - [x] Run instrumented UI tests on emulator and verify green (Blue)
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Single-Category Vitals Sheets, First-Field Cursor Auto-Focus & Today 5-Vital Picker' (Protocol in workflow.md)
 
-## Phase 3: Product Documentation, Vault Sync & Full Regression Verification
+## Phase 3: Product Documentation, Vault Sync & Full Regression Verification [checkpoint: 6db1fed]
 
 - [x] Task: Update companion PSDs, test-case docs, and affected wiki pages, and run full verification 649abcd
     - [x] Update `Docs/prd|psd|tests/{vitals-trends,manual-vitals,today-dashboard}.md` for canonical category order, single-category sheets, partial patching, non-destructive delete, Date+Time picker, and Today 5-vital picker
     - [x] Update affected `wiki/` module pages (`ui-layer.md`, `viewmodel-layer.md`) and verify `python3 wiki/lint.py` exits `0` with zero new stale or review findings
     - [x] Run full `./gradlew :app:testDebugUnitTest` and `./gradlew connectedAndroidTest` on emulator (then shut down emulator via `adb emu kill`)
-- [ ] Task: Conductor - User Manual Verification 'Phase 3: Product Documentation, Vault Sync & Full Regression Verification' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 3: Product Documentation, Vault Sync & Full Regression Verification' (Protocol in workflow.md)
