@@ -34,3 +34,6 @@
     - [x] Update affected `wiki/` module pages (`ui-layer.md`, `viewmodel-layer.md`) and verify `python3 wiki/lint.py` exits `0` with zero new stale or review findings
     - [x] Run full `./gradlew :app:testDebugUnitTest` and `./gradlew connectedAndroidTest` on emulator (then shut down emulator via `adb emu kill`)
 - [x] Task: Conductor - User Manual Verification 'Phase 3: Product Documentation, Vault Sync & Full Regression Verification' (Protocol in workflow.md)
+
+## Phase: Review Fixes
+- [x] Task: Apply review suggestions e8d9609
