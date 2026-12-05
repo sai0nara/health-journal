@@ -2,16 +2,16 @@
 
 > Maps the Today Dashboard PRD (`Docs/prd/today-dashboard.md`) and PSD (`Docs/psd/today-dashboard.md`) to JVM unit tests and Compose instrumented UI tests.
 
-Last updated: 2026-11-15
+Last updated: 2026-12-05
 
 ## Automated coverage
 
 | Stack | Test file | Scope |
 |---|---|---|
 | JVM unit | `app/src/test/java/com/example/healthjournal/data/GoalsRepositoryTest.kt` | Default, persistence, clamping, and observation of `WORKOUT_WEEKLY_TARGET` |
-| JVM unit | `app/src/test/java/com/example/healthjournal/viewmodel/TodayDashboardViewModelTest.kt` | Empty state, multi-vital carousel filtering, weekly workout progress, weight sparkline/delta, Recent Activity 5-item cap, and unit formatting |
+| JVM unit | `app/src/test/java/com/example/healthjournal/viewmodel/TodayDashboardViewModelTest.kt` | Empty state, canonical multi-vital carousel filtering, weekly workout progress, weight sparkline/delta, Recent Activity 5-item cap, unit formatting, and `logVital` standalone persistence |
 | JVM unit | `app/src/test/java/com/example/healthjournal/ui/theme/HardcodedColorAuditTest.kt` | Verifies Today Dashboard UI files use `ui/theme/` semantic tokens rather than literal colors |
-| Instrumented | `app/src/androidTest/java/com/example/healthjournal/ui/screens/MainScreenTest.kt` | Today Dashboard layout (no gear icon, no legacy static tiles), populated cards, Recent Activity tap/`View all`, `+ Log` Quick-Log bottom sheet, `MoreScreen`, `TodayBottomBar`, and `ProfileSwitcher` Personal Card item |
+| Instrumented | `app/src/androidTest/java/com/example/healthjournal/ui/screens/MainScreenTest.kt` | Today Dashboard layout (no gear icon, no legacy static tiles), populated cards, Recent Activity tap/`View all`, `+ Log` Quick-Log bottom sheet with in-sheet 5-vital picker -> direct single-category `VitalLogSheet`, `MoreScreen`, `TodayBottomBar`, and `ProfileSwitcher` Personal Card item |
 | Instrumented | `app/src/androidTest/java/com/example/healthjournal/ui/screens/HistoryScreenTest.kt` | `Archive` menu item in `HistoryScreen` overflow menu |
 | Instrumented | `app/src/androidTest/java/com/example/healthjournal/ui/screens/SettingsScreenTest.kt` | Weekly workout goal stepper callbacks in `SettingsScreen` |
 
@@ -27,6 +27,7 @@ Last updated: 2026-11-15
 | T-6 | Quick-Log sheet presets & shortcuts | `+ Log` FAB tapped | Open sheet with presets and without presets | Shows up to 3 presets (or `Manage Presets` fallback) plus 4 logging shortcuts |
 | T-7 | Persistent bottom bar & More hub | `TodayBottomBar` / `MoreScreen` composed | Tap each of the 4 tabs; tap `MoreScreen` items | Navigates to `Today`, `History`, `Trends`, `More`; `More` opens `Settings`, `Export Data`, `Presets`, `About` |
 | T-8 | Relocated Personal Card, Archive, and Weekly Goal | `ProfileSwitcher`, `HistoryScreen`, `SettingsScreen` composed | Open profile menu, History overflow, and Settings stepper | `Personal Card` opens card; `Archive` opens archive; stepper updates weekly workout target |
+| T-9 | Quick-Log 5-vital picker & direct single-category save | `MainScreen` composed, `+ Log` tapped | Tap `Log Vitals` -> inspect 5 categories -> test Back -> select `Blood Glucose`, enter value, tap Save | Sheet transitions in-place to 5-vital picker (`Blood Pressure`, `Heart Rate`, `Blood Glucose`, `Body Temperature`, `SpO2`), Back returns to root; selecting `Blood Glucose` opens `VitalLogSheet` (`Log Blood Glucose`) focused on `vitals_field_glucose` directly on `MainScreen` and invokes `onSaveVital` |
 
 ## Manual checks
 

@@ -2,7 +2,7 @@
 
 > The Jetpack Compose (Material 3) screens, reusable components, and theme that make up the app's interface.
 
-Last updated: 2026-11-30
+Last updated: 2026-12-05
 
 ## What lives here
 
@@ -76,8 +76,8 @@ new active profile.
 - **Screens** — `MainScreen` (Today Dashboard), `EatDiaryScreen` (daily calorie ring, macro bars, hydration tracker, and 4 meal slots), `MoreScreen`, `AddEntryScreen`, `HistoryScreen`, `ArchiveScreen`, `VitalsScreen`,
   `MeasurementsScreen`, `PersonalCardScreen`, `WorkoutScreen`, plus the
   export and restore screens in the [[export-restore]] feature.
-- **Components** — reusable pieces such as `TodayBottomBar`, `QuickLogBottomSheet`, `AddFoodBottomSheet`, `BarcodeScannerSheet` (CameraX preview + bundled ML Kit EAN/UPC decoding via `MlKitBarcodeAnalyzer`), `CustomFoodSheet`, `NutritionGoalsSheet`, `ProfileSwitcher`, `JournalEntryItem`, `RichTextToolbar`,
-  `MeasurementEntrySheet`, `VitalsEntrySheet`, `VitalsFieldsEditor`,
+- **Components** — reusable pieces such as `TodayBottomBar`, `QuickLogBottomSheet` (with an in-sheet 5-vital picker launching `VitalLogSheet` directly over `MainScreen`), `AddFoodBottomSheet`, `BarcodeScannerSheet` (CameraX preview + bundled ML Kit EAN/UPC decoding via `MlKitBarcodeAnalyzer`), `CustomFoodSheet`, `NutritionGoalsSheet`, `ProfileSwitcher`, `JournalEntryItem`, `RichTextToolbar`,
+  `MeasurementEntrySheet`, `VitalLogSheet`, `VitalsEntrySheet`, `VitalsFieldsEditor` (plus `CategoryVitalsFieldsEditor`),
   `ParamTrendChart`, and `SharedSearchBar`.
 - **Theme** — a custom material theme and the medical color system under `ui/theme`.
 
@@ -86,10 +86,15 @@ exercised by the truncation UI test on the instrumented stack.
 
 Journal cards render each stored vital — blood pressure, heart rate, blood glucose,
 body temperature, SpO2, and sleep — as a chip with its display unit, plus an
-`Add vitals` / `Edit vitals` action on non-archived entries. The action opens a
-quick-add sheet; the same shared field editor is embedded in `AddEntryScreen`
-alongside a read-only sleep value, and archived entries render the values
-read-only. Both surfaces format through
+`Add vitals` / `Edit vitals` action on non-archived entries. The action opens
+`VitalsEntrySheet` scoped to one `VitalCategory` at a time (defaulting to the
+first populated category on the entry, allowing `Systolic`, `Diastolic`, and
+optional `Heart Rate` together only in `Blood Pressure` mode, and auto-focusing
+the cursor on the first field via `RequestFirstFieldFocusOnExpanded`); `VitalLogSheet`
+shares `CategoryVitalsFieldsEditor` and adds Date + Time selection from `VitalsScreen`
+and `MainScreen`. `AddEntryScreen` embeds the full multi-field `VitalsFieldsEditor`
+inline without auto-focusing vitals on open, alongside a read-only sleep value, and
+archived entries render the values read-only. All surfaces format through
 `ValidateVitals` with the `UnitSettings` preference, keeping metric and imperial
 display consistent.
 
@@ -113,8 +118,9 @@ a TalkBack custom accessibility action, and a long/indefinite Undo snackbar.
 - `app/src/main/java/com/example/healthjournal/ui/screens/AddEntryScreen.kt` — the entry create/edit/read-only screen with inline manual vitals; it captures the target profile when the form opens and confirms the target profile before Health Connect import.
 - `app/src/main/java/com/example/healthjournal/ui/screens/MeasurementsScreen.kt` — body measurements and goals screen; its empty state names the active profile.
 - `app/src/main/java/com/example/healthjournal/ui/components/JournalEntryItem.kt` — the entry card with vitals chips and the quick-add action.
-- `app/src/main/java/com/example/healthjournal/ui/components/VitalsEntrySheet.kt` — the card's vitals quick-add/edit sheet.
-- `app/src/main/java/com/example/healthjournal/ui/components/VitalsFieldsEditor.kt` — the shared manual-vitals fields.
+- `app/src/main/java/com/example/healthjournal/ui/components/VitalLogSheet.kt` — standalone single-category vital logging sheet with Date+Time pickers and cursor auto-focus.
+- `app/src/main/java/com/example/healthjournal/ui/components/VitalsEntrySheet.kt` — single-category card quick-add/edit sheet with partial patching.
+- `app/src/main/java/com/example/healthjournal/ui/components/VitalsFieldsEditor.kt` — shared multi-field (`VitalsFieldsEditor`) and single-category (`CategoryVitalsFieldsEditor`) manual-vitals editors plus focus helper.
 - `app/src/main/java/com/example/healthjournal/domain/ValidateVitals.kt` — vitals validation and display formatting.
 - `app/src/main/java/com/example/healthjournal/ui/screens/MainScreen.kt` — the Today dashboard screen, overview cards (including Nutrition & Water), recent activity timeline, and branded top bar.
 - `app/src/main/java/com/example/healthjournal/ui/screens/EatDiaryScreen.kt` — daily Eat Diary nutrition ring, macro bars, hydration tracker, and 4 meal slots.

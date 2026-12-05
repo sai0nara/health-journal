@@ -2,11 +2,11 @@
 
 > Centralized vitals hub querying existing `journal_entries`, transforming multi-metric time series across configurable windows, and rendering auto-scaled Compose Canvas charts with reference bands, interactive touch scrubbing, and multi-profile isolation.
 
-Last updated: 2026-11-09
+Last updated: 2026-12-05
 
 ## Overview
 
-Health Journal records five clinical vitals as optional columns in the `journal_entries` table. This specification establishes a dedicated top-level dashboard (`route = "vitals"`) that aggregates, filters, decimates, and plots chronological trends for Blood Pressure (dual systolic/diastolic curves), Blood Glucose, Heart Rate, Body Temperature, and SpO2 without requiring database schema changes or secondary storage tables. Requirements are defined in `Docs/prd/vitals-trends.md`.
+Health Journal records five clinical vitals as optional columns in the `journal_entries` table. This specification establishes a dedicated top-level dashboard (`route = "vitals"`) that aggregates, filters, decimates, and plots chronological trends in canonical cardiovascular-first order (`Blood Pressure`, `Heart Rate`, `Blood Glucose`, `Body Temperature`, `SpO2`) without requiring database schema changes or secondary storage tables, and provides single-category logging via `VitalLogSheet`. Requirements are defined in `Docs/prd/vitals-trends.md`.
 
 ## Architecture
 
@@ -15,7 +15,7 @@ The feature follows Android MVVM architecture with unidirectional data flow (UDF
 1. **Persistence & Data Access**: `JournalDao` executes filtered Flow queries over `journal_entries` for records where vital columns are populated (`getVitalsEntries(profileId)`). `JournalRepository` wraps this DAO and guarantees profile isolation.
 2. **ViewModel State Pipeline**: `VitalsViewModel` uses coroutines and `combine` to merge `JournalRepository.vitalsEntries`, `ActiveProfileProvider.activeProfileId`, and `unitSystemFlow` into a consolidated `StateFlow<VitalsUiState>`. It computes summary statistics (latest, period mean, min, max, clinical status badge) and applies calendar-day aggregation for long-range windows (`90D`, `1Y`, `ALL`).
 3. **Canvas Trend Chart Component**: `VitalsTrendChart` performs hardware-accelerated drawing on Compose Canvas. It dynamically computes min/max bounds across data values and clinical reference thresholds, plots dual curves for Blood Pressure and single curves with gradient fills for other vitals, and tracks pointer drag gestures to render an interactive scrubber cursor with haptic feedback ticks.
-4. **Quick Log & Deletion Lifecycle**: `VitalLogSheet` allows direct recording of vitals with inline validation and date/time selection. Deletion updates UI state immediately and fires a 5-second Snackbar offering an Undo restoration path.
+4. **Single-Category Quick Log & Non-Destructive Deletion Lifecycle**: `VitalLogSheet` delegates field rendering to `CategoryVitalsFieldsEditor` for one `VitalCategory` at a time (only `Blood Pressure` exposes `Systolic`, `Diastolic`, and optional `Heart Rate` together), retains per-category drafts in `rememberSaveable`, provides Date + locale-aware Time pickers, and focuses the first visible field with `TextFieldValue` cursor at `text.length` (`RequestFirstFieldFocusOnExpanded` after `SheetValue.Expanded` + 1 frame, suppressing IME auto-popup under TalkBack touch exploration). `VitalsViewModel.deleteVital` clears only the active tab's column(s) when note prose, attachments, or other vitals remain (`PENDING_SYNC`) and soft-deletes the row only for empty standalone vitals entries, firing a 5-second Undo Snackbar that restores the exact pre-mutation `JournalEntry`.
 
 ## Data flow
 
@@ -23,8 +23,8 @@ The feature follows Android MVVM architecture with unidirectional data flow (UDF
 2. **Query**: `VitalsViewModel` (`app/src/main/java/com/example/healthjournal/viewmodel/VitalsViewModel.kt`) collects `journalRepository.vitalsEntries` filtered by the active profile from `ActiveProfileProvider`.
 3. **State Derivation**: Entries are filtered by the selected `VitalsTimeWindow` (`7D`, `30D`, `90D`, `1Y`, `ALL`). If long-range, multiple readings on the same calendar day are averaged into single daily points. Values are converted to active display units (`UnitSystem.METRIC` vs `UnitSystem.IMPERIAL`).
 4. **Rendering**: `VitalsScreen` (`app/src/main/java/com/example/healthjournal/ui/screens/VitalsScreen.kt`) renders the metric tabs, time-range chips, summary card, `VitalsTrendChart`, and chronological history cards.
-5. **Logging**: User taps the FAB, completes `VitalLogSheet` (`app/src/main/java/com/example/healthjournal/ui/components/VitalLogSheet.kt`), and taps Save. `ValidateVitals.toEntryVitals` validates and converts display text to canonical metric units. The ViewModel saves a new `JournalEntry` stamped with active profile ID and marks it pending sync.
-6. **Deletion & Undo**: User taps the delete icon on a history card. The entry ID is immediately hidden from UI state, `JournalRepository.delete` soft-deletes the row, and an Undo Snackbar appears. If Undo is tapped, `JournalRepository.insert` restores the row.
+5. **Logging**: User taps the FAB (or selects a vital from Today Quick-Log), completing `VitalLogSheet` (`app/src/main/java/com/example/healthjournal/ui/components/VitalLogSheet.kt`). `ValidateVitals.validateCategory` and `ValidateVitals.toCategoryEntryVitals` validate and convert strictly the active category (`null` for inactive columns). The ViewModel persists a new `JournalEntry` via `JournalRepository.logStandaloneVital` with `#Health` tag and `PENDING_SYNC`.
+6. **Deletion & Undo**: User taps the delete icon on a history card. `VitalsViewModel.deleteVital` optimistically hides only the cleared metric tab (via `_pendingClearedMetrics`) or soft-deletes an empty standalone row (`_pendingDeletedIds`), persists the column-clear or delete, and shows an Undo Snackbar restoring the exact pre-mutation `JournalEntry`.
 
 ## Components
 
@@ -32,7 +32,8 @@ The feature follows Android MVVM architecture with unidirectional data flow (UDF
 |---|---|---|
 | `VitalsViewModel` | `app/src/main/java/com/example/healthjournal/viewmodel/VitalsViewModel.kt` | Orchestrates reactive state pipeline, decimation, statistics, and quick-log / undo logic. |
 | `VitalsTrendChart` | `app/src/main/java/com/example/healthjournal/ui/components/VitalsTrendChart.kt` | Compose Canvas drawing of dual-curve BP, single-metric curves, reference bands, and scrubber. |
-| `VitalLogSheet` | `app/src/main/java/com/example/healthjournal/ui/components/VitalLogSheet.kt` | Modal bottom sheet for logging vitals with date picker and future-date validation. |
+| `VitalLogSheet` | `app/src/main/java/com/example/healthjournal/ui/components/VitalLogSheet.kt` | Single-category modal bottom sheet with 5 category chips, retained drafts, Date+Time pickers, and first-field cursor auto-focus. |
+| `CategoryVitalsFieldsEditor` | `app/src/main/java/com/example/healthjournal/ui/components/VitalsFieldsEditor.kt` | Category-scoped Compose fields, `TextFieldValue` end-cursor sync, `ImeAction` chain, and `RequestFirstFieldFocusOnExpanded`. |
 | `VitalsScreen` | `app/src/main/java/com/example/healthjournal/ui/screens/VitalsScreen.kt` | Assembles TopAppBar, `ProfileSwitcher`, tabs, time chips, summary card, chart, and history list. |
 | `JournalDao` / `JournalRepository` | `app/src/main/java/com/example/healthjournal/data/JournalRepository.kt` | Room query flows for vitals entries filtered by profile ID. |
 | `ValidateVitals` | `app/src/main/java/com/example/healthjournal/domain/ValidateVitals.kt` | Pure validation, boundary checks, and canonical unit conversions. |
@@ -67,7 +68,9 @@ The feature follows Android MVVM architecture with unidirectional data flow (UDF
 
 - `app/src/main/java/com/example/healthjournal/viewmodel/VitalsViewModel.kt` — ViewModel state pipeline and statistics computation.
 - `app/src/main/java/com/example/healthjournal/ui/components/VitalsTrendChart.kt` — Canvas trend chart component.
-- `app/src/main/java/com/example/healthjournal/ui/components/VitalLogSheet.kt` — Modal bottom sheet for quick logging.
+- `app/src/main/java/com/example/healthjournal/ui/components/VitalLogSheet.kt` — Modal bottom sheet for single-category quick logging.
+- `app/src/main/java/com/example/healthjournal/ui/components/VitalsFieldsEditor.kt` — Shared `CategoryVitalsFieldsEditor`, category chips, and focus-request helper.
+- `app/src/main/java/com/example/healthjournal/domain/ValidateVitals.kt` — `VitalCategory` enum and category-scoped validation/conversion/clear helpers.
 - `app/src/main/java/com/example/healthjournal/ui/screens/VitalsScreen.kt` — Vitals screen composable.
 - `app/src/main/java/com/example/healthjournal/data/JournalRepository.kt` — Data layer query and mutation methods.
 - `app/src/main/java/com/example/healthjournal/data/local/JournalDao.kt` — Room DAO query definitions.

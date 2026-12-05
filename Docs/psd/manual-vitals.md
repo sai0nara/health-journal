@@ -4,26 +4,36 @@
 > editor, and two entry points — the card quick-add sheet and the Add/Edit Entry
 > screen — with display-unit conversion at the edges only.
 
-Last updated: 2026-10-30
+Last updated: 2026-12-05
 
 ## Overview
 
 The design keeps the journal entry as the single owner of its vitals and treats
-manual input as a write to the same columns Health Connect already fills. Draft
-text lives in display units, validation runs on that draft, and conversion to
-canonical metric happens once on save. The card, the sheet, and the entry screen
-all read the stored values back through the same formatter, so a value looks the
-same wherever it appears.
+manual input as a write to the same columns Health Connect already fills.
+`VitalsEntrySheet` on History cards edits one `VitalCategory` at a time (only
+`Blood Pressure` combines `Systolic`, `Diastolic`, and optional `Heart Rate`),
+auto-selects the first populated category on open, places the cursor and
+numeric/decimal keyboard on the first field via `RequestFirstFieldFocusOnExpanded`,
+and commits strictly that category's patch via `JournalViewModel.updateVitalCategory`.
+`AddEntryScreen` continues to embed the full 5-vital `VitalsFieldsEditor` inline
+without auto-focusing vitals on open. Draft text lives in display units, validation
+runs on that draft, and conversion to canonical metric happens once on save. The
+card, the sheet, and the entry screen all read the stored values back through the
+same formatter, so a value looks the same wherever it appears.
 
 ## Architecture
 
-- MVVM: the screens own draft `VitalsInput` state; `ValidateVitals` is a pure
-  domain object providing validation, canonical conversion, and display
-  formatting; `JournalViewModel` owns persistence and sync marking.
-- Shared UI: `VitalsFieldsEditor` renders the five fields with unit-aware labels
-  and inline errors. `VitalsEntrySheet` wraps it in a Material 3 bottom sheet;
-  `AddEntryScreen` embeds it in the Health metrics card and renders sleep there
-  read-only when present.
+- MVVM: the screens own draft `VitalsInput` state (`rememberSaveable` via
+  `VitalsInputSaver` in `VitalsEntrySheet`); `ValidateVitals` is a pure domain
+  object providing `VitalCategory`, category-scoped validation/patching/clearing,
+  canonical conversion, and display formatting; `JournalViewModel` owns full
+  (`updateVitals`) and category-scoped (`updateVitalCategory`) persistence,
+  `#Health` tag hygiene, and sync marking.
+- Shared UI: `CategoryVitalsFieldsEditor` renders the active `VitalCategory`
+  fields (with `TextFieldValue` cursor placement and `Next -> Next -> Done`
+  traversal in BP mode) inside `VitalsEntrySheet` and `VitalLogSheet`, whereas
+  `VitalsFieldsEditor` renders all five vitals inline on `AddEntryScreen` (plus
+  read-only sleep when present).
 - Storage: nullable columns on the entry row. Blood pressure and heart rate reuse
   the columns Health Connect already filled; glucose, temperature, and SpO2 are
   new columns added by a forward-only migration registered in
@@ -39,14 +49,18 @@ same wherever it appears.
 1. The History screen reads `UnitSettings` and passes it to `JournalEntryItem`,
    which formats present values with `ValidateVitals.formatVitals` and renders
    one chip per value.
-2. Tapping the card action stores the selected entry; `VitalsEntrySheet` seeds a
-   `VitalsInput` from the stored entry in display units.
-3. Each keystroke replaces the draft; `ValidateVitals.validate` returns a map of
-   field errors that drives inline messages and Save enablement.
-4. Save calls `ValidateVitals.toEntryVitals` (display units → canonical metric)
-   and `JournalViewModel.updateVitals`, which copies only the vitals onto the
-   entry, bumps `lastModified`, sets `PENDING_SYNC` / `isSynced = false`, and
-   enqueues sync when signed in.
+2. Tapping the card action stores the selected entry; `VitalsEntrySheet` selects
+   `ValidateVitals.firstPopulatedCategory(entry.toVitals())`, seeds a
+   `VitalsInput` from the stored entry in display units, and focuses the first
+   visible field after `SheetValue.Expanded`.
+3. Each keystroke replaces the draft; `ValidateVitals.validateCategory` returns
+   field errors for the active category that drive inline messages and Save
+   enablement.
+4. Save calls `ValidateVitals.toCategoryEntryVitals` (display units → canonical
+   metric) and `JournalViewModel.updateVitalCategory`, which patches only the
+   active category's column(s) via `ValidateVitals.applyCategoryPatch`, bumps
+   `lastModified`, sets `PENDING_SYNC` / `isSynced = false`, updates `#Health`
+   tag state, and enqueues sync when signed in.
 5. Add/Edit Entry seeds the same draft from the loaded entry; on save it converts
    once and passes the values through `addEntry` or the `JournalEntry.copy` used
    by `updateEntry`.
@@ -62,8 +76,8 @@ same wherever it appears.
 | Unit converter | `app/src/main/java/com/example/healthjournal/data/local/UnitConverter.kt` | glucose and temperature conversions, numeric formatting |
 | Entry model | `app/src/main/java/com/example/healthjournal/data/local/JournalEntry.kt` | nullable BP/HR/glucose/temperature/SpO2/sleep columns |
 | Database | `app/src/main/java/com/example/healthjournal/data/local/JournalDatabase.kt` | forward-only migration adding the new columns |
-| Field editor | `app/src/main/java/com/example/healthjournal/ui/components/VitalsFieldsEditor.kt` | five labeled fields, inline errors, entry↔vitals mapping helpers |
-| Quick-add sheet | `app/src/main/java/com/example/healthjournal/ui/components/VitalsEntrySheet.kt` | prefill, Save/Cancel, clearing all values |
+| Field editor | `app/src/main/java/com/example/healthjournal/ui/components/VitalsFieldsEditor.kt` | inline 5-vital editor (`AddEntryScreen`), `CategoryVitalsFieldsEditor`, category chips, and focus-request helper |
+| Quick-add sheet | `app/src/main/java/com/example/healthjournal/ui/components/VitalsEntrySheet.kt` | single-category card quick-add/edit sheet, initial category selection, Save/Cancel |
 | Entry card | `app/src/main/java/com/example/healthjournal/ui/components/JournalEntryItem.kt` | unit-aware chips and `Add`/`Edit vitals` action |
 | History screen | `app/src/main/java/com/example/healthjournal/ui/screens/HistoryScreen.kt` | owns sheet state and calls `updateVitals` |
 | Archive screen | `app/src/main/java/com/example/healthjournal/ui/screens/ArchiveScreen.kt` | read-only chips with display units |
@@ -78,7 +92,7 @@ same wherever it appears.
 | Only one BP value entered | pair error on the missing side; Save blocked |
 | Systolic ≤ diastolic | systolic error; Save blocked |
 | Out-of-range or malformed field | typed error mapped to a localized message; Save blocked |
-| All fields cleared on an entry with values | save removes the vitals |
+| Clearing active category in `VitalsEntrySheet` | save removes only that category's value(s), preserving other stored vitals; removes auto `#Health` tag when no vitals or inline `#Health` remain |
 | Empty untouched sheet | Save disabled (nothing to write) |
 | Archived entry | chips and summary only; no action, no editable fields |
 | Health import returns a null field | that draft field is left unchanged |

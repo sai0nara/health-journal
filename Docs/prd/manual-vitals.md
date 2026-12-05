@@ -4,7 +4,7 @@
 > directly on a journal entry — from the History card or the Add/Edit Entry
 > screen — with or without Health Connect.
 
-Last updated: 2026-12-04
+Last updated: 2026-12-05
 
 ## Overview
 
@@ -105,7 +105,7 @@ manual value replaces a synced one.
   body temperature, and SpO2 values.
 - FR-2: The History and Archive cards render one chip per present value with its
   unit; sleep renders as a chip when present.
-- FR-3 (Updated — Planned): A non-archived card shows `Add vitals` when no
+- FR-3: A non-archived card shows `Add vitals` when no
   editable vital exists and `Edit vitals` otherwise; tapping it opens
   `VitalsEntrySheet` with a 5-chip category selector (`Blood Pressure`,
   `Heart Rate`, `Blood Glucose`, `Body Temperature`, `SpO2`), defaulting on open
@@ -113,7 +113,7 @@ manual value replaces a synced one.
   non-null `bp_systolic` and `bp_diastolic`; otherwise `Heart Rate`,
   `Blood Glucose`, `Body Temperature`, `SpO2`, or `Blood Pressure` when none
   exist) (`G1`, `G2`, `G5`).
-- FR-4 (Updated — Planned): `VitalsEntrySheet` renders only the active
+- FR-4: `VitalsEntrySheet` renders only the active
   category's field(s): `Systolic`, `Diastolic`, and optional `Heart Rate` in
   `Blood Pressure` mode, or the sole value field in `Heart Rate`,
   `Blood Glucose`, `Body Temperature`, and `SpO2` modes (`G2`). Saving applies a
@@ -123,7 +123,7 @@ manual value replaces a synced one.
   existed removes only that category's value(s) from the entry and cleans up the
   auto `#Health` tag if no vitals or inline `#Health` hashtag remain (`G3`,
   `G5`, `G6`). Cancel writes nothing.
-- FR-4a (Planned — First-field cursor & IME auto-focus): Once
+- FR-4a (First-field cursor & IME auto-focus): Once
   `VitalsEntrySheet` reaches `SheetValue.Expanded` (+ 1 frame) — and whenever
   switching category chips — `FocusRequester` focuses the first visible
   `OutlinedTextField` (`Systolic` in `Blood Pressure` mode; the sole field in
@@ -158,14 +158,14 @@ manual value replaces a synced one.
 
 - AC-1: An entry with all five vitals renders BP, heart rate, glucose,
   temperature, and SpO2 chips with units on the History card.
-- AC-2 (Updated — Planned): Tapping `Add vitals` or `Edit vitals` on a History
+- AC-2: Tapping `Add vitals` or `Edit vitals` on a History
   card opens `VitalsEntrySheet` on the first populated vital category (or
   `Blood Pressure` when empty), places focus and the cursor in the first visible
   field (`text.length` if prefilled, `0` if empty) with the numeric/decimal
   keyboard open, and renders only that category's field(s) (`Systolic` +
   `Diastolic` + optional `Heart Rate` for `Blood Pressure`; a single field for
   `Heart Rate`, `Blood Glucose`, `Body Temperature`, or `SpO2`).
-- AC-2a (Planned): Saving `VitalsEntrySheet` updates only the active category's
+- AC-2a: Saving `VitalsEntrySheet` updates only the active category's
   vital column(s) on the entry without clearing or altering other vitals already
   present on that entry (e.g., saving `Blood Glucose` preserves existing
   `Blood Pressure` and `SpO2`); clearing the active category's field(s) removes
