@@ -2,16 +2,21 @@ package com.example.healthjournal.ui.screens
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import com.example.healthjournal.data.local.ProfileEntity
 import com.example.healthjournal.data.local.SELF_PROFILE_ID
 import com.example.healthjournal.data.local.WorkoutPreset
+import com.example.healthjournal.domain.EntryVitals
 import com.example.healthjournal.ui.components.ProfileSwitcher
 import com.example.healthjournal.ui.components.TodayBottomBar
 import com.example.healthjournal.ui.theme.HealthJournalTheme
@@ -167,6 +172,62 @@ class MainScreenTest {
         composeTestRule.onNodeWithText("Push Day").performClick()
 
         assertEquals("p1", startedPreset?.id)
+    }
+
+    @Test
+    fun mainScreen_quickLogVitals_transitionsToFiveVitalPicker_andBackReturnsToRoot() {
+        composeTestRule.setContent {
+            HealthJournalTheme {
+                MainScreen()
+            }
+        }
+
+        composeTestRule.onNodeWithTag("today_quick_log_fab").performClick()
+        composeTestRule.onNodeWithTag("quick_log_vitals").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("quick_log_vitals_picker_title").assertIsDisplayed()
+        VitalMetricTab.entries.forEach { tab ->
+            composeTestRule.onNodeWithTag("quick_log_vital_${tab.name}").assertIsDisplayed()
+        }
+        composeTestRule.onNodeWithTag("quick_log_workout").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("quick_log_vitals_back").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("quick_log_workout").assertIsDisplayed()
+    }
+
+    @Test
+    fun mainScreen_quickLogVitalPicker_launchesSingleCategoryVitalLogSheet_andSavesDirectly() {
+        var savedVitals: EntryVitals? = null
+        var openedVitalsScreen = false
+
+        composeTestRule.setContent {
+            HealthJournalTheme {
+                MainScreen(
+                    onOpenVitals = { openedVitalsScreen = true },
+                    onSaveVital = { vitals, _ -> savedVitals = vitals }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("today_quick_log_fab").performClick()
+        composeTestRule.onNodeWithTag("quick_log_vitals").performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("quick_log_vital_BLOOD_GLUCOSE").performClick()
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag("vital_log_sheet_title").assertTextContains("Log Blood Glucose")
+        composeTestRule.onNodeWithTag("vitals_field_glucose").assertIsFocused()
+        composeTestRule.onNodeWithTag("vitals_field_systolic").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag("vitals_field_glucose").performTextInput("5.5")
+        composeTestRule.onNodeWithTag("vital_log_save").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+
+        assertEquals(EntryVitals(bloodGlucoseMmol = 5.5), savedVitals)
+        assertTrue(!openedVitalsScreen)
+        composeTestRule.onNodeWithTag("vital_log_sheet_title").assertDoesNotExist()
     }
 
     @Test

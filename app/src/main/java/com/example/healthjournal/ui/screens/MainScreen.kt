@@ -73,7 +73,10 @@ import com.example.healthjournal.R
 import com.example.healthjournal.data.local.UnitConverter
 import com.example.healthjournal.data.local.UnitSystem
 import com.example.healthjournal.data.local.WorkoutPreset
+import com.example.healthjournal.domain.EntryVitals
 import com.example.healthjournal.ui.components.QuickLogBottomSheet
+import com.example.healthjournal.ui.components.VitalLogSheet
+import com.example.healthjournal.ui.components.vitalCategoryChipLabel
 import com.example.healthjournal.viewmodel.TodayActivityCategory
 import com.example.healthjournal.viewmodel.TodayActivityItem
 import com.example.healthjournal.viewmodel.TodayDashboardUiState
@@ -106,6 +109,7 @@ import java.util.Locale
 fun MainScreen(
     state: TodayDashboardUiState = TodayDashboardUiState(),
     onOpenVitals: (VitalMetricTab) -> Unit = {},
+    onSaveVital: (EntryVitals, Long) -> Unit = { _, _ -> },
     onOpenWorkouts: () -> Unit = {},
     onOpenMeasurements: () -> Unit = {},
     onOpenEatDiary: () -> Unit = {},
@@ -122,6 +126,7 @@ fun MainScreen(
     bottomBar: @Composable () -> Unit = {}
 ) {
     var showQuickLogSheet by remember { mutableStateOf(false) }
+    var pendingVitalLogTab by remember { mutableStateOf<VitalMetricTab?>(null) }
 
     if (showQuickLogSheet) {
         QuickLogBottomSheet(
@@ -129,11 +134,20 @@ fun MainScreen(
             onDismiss = { showQuickLogSheet = false },
             onPresetSelected = onStartPresetWorkout,
             onManagePresets = onOpenPresets,
-            onLogVitals = { onOpenVitals(VitalMetricTab.BLOOD_PRESSURE) },
+            onLogVitalCategory = { tab -> pendingVitalLogTab = tab },
             onStartWorkout = onOpenWorkouts,
             onLogMeasurement = onOpenMeasurements,
             onNewJournalEntry = onNewJournalEntry,
             onLogMeal = onLogMeal
+        )
+    }
+
+    pendingVitalLogTab?.let { tab ->
+        VitalLogSheet(
+            initialMetric = tab,
+            unitSystem = state.unitSystem,
+            onDismiss = { pendingVitalLogTab = null },
+            onSave = { vitals, timestamp -> onSaveVital(vitals, timestamp) }
         )
     }
 
@@ -974,13 +988,8 @@ private fun MiniSparkline(
 }
 
 @Composable
-private fun vitalTabTitle(tab: VitalMetricTab): String = when (tab) {
-    VitalMetricTab.BLOOD_PRESSURE -> stringResource(R.string.vitals_tab_bp)
-    VitalMetricTab.BLOOD_GLUCOSE -> stringResource(R.string.vitals_field_glucose)
-    VitalMetricTab.HEART_RATE -> stringResource(R.string.vitals_field_hr)
-    VitalMetricTab.BODY_TEMPERATURE -> stringResource(R.string.vitals_field_temperature)
-    VitalMetricTab.SPO2 -> stringResource(R.string.vitals_field_spo2)
-}
+private fun vitalTabTitle(tab: VitalMetricTab): String =
+    vitalCategoryChipLabel(tab.toCategory())
 
 @Composable
 private fun formatRelativeCardTimestamp(timestampMillis: Long): String {
