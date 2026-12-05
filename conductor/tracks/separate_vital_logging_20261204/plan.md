@@ -21,10 +21,10 @@
     - [x] Write failing Compose UI tests verifying 5-chip category switching, `BP` + optional `HR` vs single-field visibility, dynamic titles, Date + Time picker preserving `LocalTime` and blocking `>60s` future timestamps, `TextFieldValue` cursor at `TextRange(text.length)` with `FocusRequester` + `ImeAction` traversal (`Next` -> `Next` -> `Done`), TalkBack IME suppression, and `AddEntryScreen` remaining multi-field without auto-focus (Red)
     - [x] Implement category-scoped `VitalsFieldsEditor` (retaining full 5-vital mode for `AddEntryScreen`), update `VitalLogSheet` and `VitalsEntrySheet` with `SheetValue.Expanded` + 1-frame `FocusRequester` / `TextFieldValue` / `TimePicker`, and wire `HistoryScreen` to `updateVitalCategory` (Green)
     - [x] Run Compose UI tests on emulator and verify green (Blue)
-- [~] Task: Implement in-sheet 5-vital picker in `QuickLogBottomSheet` and direct `VitalLogSheet` host on `MainScreen`
-    - [~] Write failing Compose UI tests verifying `+ Log` -> `Log Vitals` in-place transition to the 5-vital picker with Back button, launching `VitalLogSheet` directly on `MainScreen` with first-field focus, and refreshing Today Vitals carousel and Recent Activity on save (Red)
-    - [ ] Implement two-step `ROOT` / `VITALS_PICKER` state in `QuickLogBottomSheet` and wire `VitalLogSheet` + `TodayDashboardViewModel.logVital` in `MainScreen` and `MainActivity` (Green)
-    - [ ] Run instrumented UI tests on emulator and verify green (Blue)
+- [x] Task: Implement in-sheet 5-vital picker in `QuickLogBottomSheet` and direct `VitalLogSheet` host on `MainScreen` b897d10
+    - [x] Write failing Compose UI tests verifying `+ Log` -> `Log Vitals` in-place transition to the 5-vital picker with Back button, launching `VitalLogSheet` directly on `MainScreen` with first-field focus, and refreshing Today Vitals carousel and Recent Activity on save (Red)
+    - [x] Implement two-step `ROOT` / `VITALS_PICKER` state in `QuickLogBottomSheet` and wire `VitalLogSheet` + `TodayDashboardViewModel.logVital` in `MainScreen` and `MainActivity` (Green)
+    - [x] Run instrumented UI tests on emulator and verify green (Blue)
 - [ ] Task: Conductor - User Manual Verification 'Phase 2: Single-Category Vitals Sheets, First-Field Cursor Auto-Focus & Today 5-Vital Picker' (Protocol in workflow.md)
 
 ## Phase 3: Product Documentation, Vault Sync & Full Regression Verification
