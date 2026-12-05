@@ -113,7 +113,7 @@ class VitalsViewModel(
     private val _selectedMetric = MutableStateFlow(VitalMetricTab.BLOOD_PRESSURE)
     private val _selectedWindow = MutableStateFlow(VitalsTimeWindow.DAYS_30)
     private val _pendingDeletedIds = MutableStateFlow<Set<String>>(emptySet())
-    private val _pendingClearedMetrics = MutableStateFlow<Map<String, Set<VitalMetricTab>>>(emptyMap())
+    private val _pendingClearedMetrics = MutableStateFlow<Map<String, Map<VitalMetricTab, Long>>>(emptyMap())
     private val _lastDeletedEntry = MutableStateFlow<JournalEntry?>(null)
     private val _lastDeletedMetric = MutableStateFlow<VitalMetricTab?>(null)
     private val _isUndoActive = MutableStateFlow(false)
@@ -138,7 +138,7 @@ class VitalsViewModel(
         @Suppress("UNCHECKED_CAST")
         val pendingDeleted = args[5] as Set<String>
         @Suppress("UNCHECKED_CAST")
-        val pendingCleared = args[6] as Map<String, Set<VitalMetricTab>>
+        val pendingCleared = args[6] as Map<String, Map<VitalMetricTab, Long>>
         val isUndoActive = args[7] as Boolean
         val lastDeleted = args[8] as JournalEntry?
 
@@ -200,8 +200,9 @@ class VitalsViewModel(
         _isUndoActive.value = true
 
         if (hasRemainingContent) {
+            val nextLastModified = maxOf(clock(), entry.lastModified + 1L)
             _pendingClearedMetrics.update { map ->
-                map + (entryId to (map[entryId].orEmpty() + metric))
+                map + (entryId to (map[entryId].orEmpty() + (metric to entry.lastModified)))
             }
             val updatedEntry = entry.copy(
                 bp_systolic = clearedVitals.bpSystolic,
@@ -212,7 +213,7 @@ class VitalsViewModel(
                 spo2_percent = clearedVitals.spo2Percent,
                 isSynced = false,
                 syncStatus = "PENDING_SYNC",
-                lastModified = clock()
+                lastModified = nextLastModified
             )
             viewModelScope.launch(dispatcher) {
                 val profileId = entry.profileId.ifBlank { activeProfileProvider.currentProfileId() }
@@ -260,7 +261,7 @@ class VitalsViewModel(
         metric: VitalMetricTab,
         window: VitalsTimeWindow,
         pendingDeleted: Set<String>,
-        pendingCleared: Map<String, Set<VitalMetricTab>>,
+        pendingCleared: Map<String, Map<VitalMetricTab, Long>>,
         isUndoActive: Boolean,
         lastDeleted: JournalEntry?
     ): VitalsUiState {
@@ -388,9 +389,11 @@ class VitalsViewModel(
 
     private fun applyPendingClears(
         entry: JournalEntry,
-        clearedTabs: Set<VitalMetricTab>?
+        clearedTabs: Map<VitalMetricTab, Long>?
     ): JournalEntry {
         if (clearedTabs.isNullOrEmpty()) return entry
+        val activeTabs = clearedTabs.filterValues { it == entry.lastModified }.keys
+        if (activeTabs.isEmpty()) return entry
         var vitals = EntryVitals(
             bpSystolic = entry.bp_systolic,
             bpDiastolic = entry.bp_diastolic,
@@ -399,7 +402,7 @@ class VitalsViewModel(
             bodyTemperatureC = entry.body_temperature_c,
             spo2Percent = entry.spo2_percent
         )
-        clearedTabs.forEach { tab ->
+        activeTabs.forEach { tab ->
             vitals = ValidateVitals.clearCategory(vitals, tab.toCategory())
         }
         return entry.copy(

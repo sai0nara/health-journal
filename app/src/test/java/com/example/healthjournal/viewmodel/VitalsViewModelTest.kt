@@ -432,4 +432,53 @@ class VitalsViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
         coVerify(exactly = 1) { journalRepository.insert(SELF_PROFILE_ID, standalone) }
     }
+
+    @Test
+    fun deleteVital_doesNotMaskLaterReAddedVitalOnSameEntry_andDatePickerUsesLocalDateUtcMidnight() = runTest {
+        val now = System.currentTimeMillis()
+        val initial = JournalEntry(
+            entry_id = "re-add-1",
+            description = "Morning walk",
+            timestamp = now,
+            lastModified = 1_000L,
+            heart_rate_avg = 72
+        )
+        vitalsFlow.value = listOf(initial)
+        viewModel.selectMetricTab(VitalMetricTab.HEART_RATE)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isEmpty)
+
+        // Delete HR non-destructively; optimistic clear hides HR while snapshot lastModified == 1_000L
+        viewModel.deleteVital(initial)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isEmpty)
+        viewModel.dismissUndo()
+
+        // Later edit on HistoryScreen re-adds HR onto the same entry with an updated lastModified
+        val reAdded = initial.copy(heart_rate_avg = 80, lastModified = 2_000L)
+        vitalsFlow.value = listOf(reAdded)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isEmpty)
+        assertEquals(80.0, viewModel.uiState.value.points.single().value, 0.001)
+
+        // Verify localDateUtcMidnightMillis preserves local calendar date across positive & negative UTC offsets
+        val warsaw = java.time.ZoneId.of("Europe/Warsaw")
+        val postMidnightLocal = java.time.ZonedDateTime.of(2026, 12, 5, 0, 30, 0, 0, warsaw).toInstant().toEpochMilli()
+        val expectedDec5UtcMidnight = java.time.LocalDate.of(2026, 12, 5)
+            .atStartOfDay(java.time.ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+        assertEquals(
+            expectedDec5UtcMidnight,
+            com.example.healthjournal.ui.components.localDateUtcMidnightMillis(postMidnightLocal, warsaw)
+        )
+
+        val newYork = java.time.ZoneId.of("America/New_York")
+        val eveningLocal = java.time.ZonedDateTime.of(2026, 12, 5, 21, 15, 0, 0, newYork).toInstant().toEpochMilli()
+        assertEquals(
+            expectedDec5UtcMidnight,
+            com.example.healthjournal.ui.components.localDateUtcMidnightMillis(eveningLocal, newYork)
+        )
+    }
 }

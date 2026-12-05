@@ -224,7 +224,10 @@ fun VitalLogSheet(
     }
 
     if (showDatePicker) {
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = timestamp)
+        val initialDateUtcMillis = remember(timestamp, zone) {
+            localDateUtcMidnightMillis(timestamp, zone)
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialDateUtcMillis)
         DatePickerDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
@@ -288,3 +291,11 @@ fun VitalLogSheet(
         )
     }
 }
+
+internal fun localDateUtcMidnightMillis(timestampMillis: Long, zone: ZoneId): Long =
+    Instant.ofEpochMilli(timestampMillis)
+        .atZone(zone)
+        .toLocalDate()
+        .atStartOfDay(ZoneOffset.UTC)
+        .toInstant()
+        .toEpochMilli()
