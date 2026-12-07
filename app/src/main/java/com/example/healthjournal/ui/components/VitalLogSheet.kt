@@ -35,9 +35,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -58,6 +60,10 @@ import java.time.ZoneOffset
 import java.util.Date
 import java.util.Locale
 
+internal val LocalVitalClock = staticCompositionLocalOf<() -> Long> { { System.currentTimeMillis() } }
+internal val LocalVitalInitialTimestampOverride = staticCompositionLocalOf<Long?> { null }
+internal val LocalIs24HourFormatOverride = staticCompositionLocalOf<Boolean?> { null }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VitalLogSheet(
@@ -68,38 +74,52 @@ fun VitalLogSheet(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val clock = LocalVitalClock.current
+    val initialTimestampOverride = LocalVitalInitialTimestampOverride.current
+    val is24HourOverride = LocalIs24HourFormatOverride.current
     var selectedCategory by rememberSaveable(initialMetric) {
         mutableStateOf(initialMetric.toCategory())
     }
     var input by rememberSaveable(unitSystem, stateSaver = VitalsInputSaver) {
         mutableStateOf(VitalsInput())
     }
-    var timestamp by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
+    var timestamp by rememberSaveable { mutableLongStateOf(initialTimestampOverride ?: clock()) }
     var showDatePicker by remember { mutableStateOf(false) }
     var showTimePicker by remember { mutableStateOf(false) }
 
     val zone = remember { ZoneId.systemDefault() }
-    val dateFormat = remember { SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault()) }
-    val timeFormat = remember(context) { DateFormat.getTimeFormat(context) }
+    val locale = configuration.locales.takeIf { !it.isEmpty }?.get(0) ?: Locale.getDefault()
+    val dateFormat = remember(locale) { SimpleDateFormat("EEE, d MMM yyyy", locale) }
+    val is24Hour = is24HourOverride ?: DateFormat.is24HourFormat(context)
+    val timeFormat = remember(context, locale, is24HourOverride) {
+        if (is24HourOverride != null) {
+            SimpleDateFormat(if (is24Hour) "HH:mm" else "h:mm a", locale)
+        } else {
+            DateFormat.getTimeFormat(context)
+        }
+    }
     val errors = remember(input, selectedCategory, unitSystem) {
         ValidateVitals.validateCategory(input, selectedCategory, unitSystem)
     }
 
-    val isFutureDate = timestamp > System.currentTimeMillis() + 60_000L
+    val isFutureDate = isTimestampInFuture(timestamp, clock())
     val canSave = errors.isEmpty() && !ValidateVitals.isCategoryBlank(input, selectedCategory) && !isFutureDate
 
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val firstFieldFocusRequester = remember { FocusRequester() }
+    var submitted by remember { mutableStateOf(false) }
 
     val submitIfValid: () -> Unit = {
-        if (canSave) {
+        if (canSave && !submitted && !isTimestampInFuture(timestamp, clock())) {
             val entryVitals = ValidateVitals.toCategoryEntryVitals(input, selectedCategory, unitSystem)
             if (entryVitals != null) {
+                submitted = true
                 onSave(entryVitals, timestamp)
                 onDismiss()
             }
-        } else {
+        } else if (!canSave) {
             keyboardController?.hide()
         }
     }
@@ -156,7 +176,8 @@ fun VitalLogSheet(
                 Text(
                     text = "${dateFormat.format(Date(timestamp))} • ${timeFormat.format(Date(timestamp))}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.testTag("vital_log_timestamp_text")
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
@@ -184,7 +205,8 @@ fun VitalLogSheet(
                 Text(
                     text = stringResource(R.string.error_date_in_future),
                     color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.testTag("vital_log_error_future_date")
                 )
             }
 
@@ -234,22 +256,20 @@ fun VitalLogSheet(
                 TextButton(
                     onClick = {
                         datePickerState.selectedDateMillis?.let { utcMillis ->
-                            val pickedDate = Instant.ofEpochMilli(utcMillis)
-                                .atZone(ZoneOffset.UTC)
-                                .toLocalDate()
-                            val currentTime = Instant.ofEpochMilli(timestamp)
-                                .atZone(zone)
-                                .toLocalTime()
-                            timestamp = pickedDate.atTime(currentTime).atZone(zone).toInstant().toEpochMilli()
+                            timestamp = combinePickedUtcDateWithLocalTime(utcMillis, timestamp, zone)
                         }
                         showDatePicker = false
-                    }
+                    },
+                    modifier = Modifier.testTag("vital_log_date_confirm")
                 ) {
                     Text(stringResource(R.string.action_ok))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) {
+                TextButton(
+                    onClick = { showDatePicker = false },
+                    modifier = Modifier.testTag("vital_log_date_cancel")
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             }
@@ -263,33 +283,78 @@ fun VitalLogSheet(
         val timePickerState = rememberTimePickerState(
             initialHour = currentZoned.hour,
             initialMinute = currentZoned.minute,
-            is24Hour = DateFormat.is24HourFormat(context)
+            is24Hour = is24Hour
         )
         AlertDialog(
             onDismissRequest = { showTimePicker = false },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val currentDate = Instant.ofEpochMilli(timestamp).atZone(zone).toLocalDate()
-                        timestamp = currentDate
-                            .atTime(LocalTime.of(timePickerState.hour, timePickerState.minute))
-                            .atZone(zone)
-                            .toInstant()
-                            .toEpochMilli()
+                        timestamp = combineLocalDateWithPickedTime(
+                            currentTimestampMillis = timestamp,
+                            hour = timePickerState.hour,
+                            minute = timePickerState.minute,
+                            zone = zone
+                        )
                         showTimePicker = false
-                    }
+                    },
+                    modifier = Modifier.testTag("vital_log_time_confirm")
                 ) {
                     Text(stringResource(R.string.action_ok))
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showTimePicker = false }) {
+                TextButton(
+                    onClick = { showTimePicker = false },
+                    modifier = Modifier.testTag("vital_log_time_cancel")
+                ) {
                     Text(stringResource(R.string.action_cancel))
                 }
             },
-            text = { TimePicker(state = timePickerState) }
+            text = {
+                TimePicker(
+                    state = timePickerState,
+                    modifier = Modifier.testTag("vital_log_time_picker")
+                )
+            }
         )
     }
+}
+
+internal fun isTimestampInFuture(
+    timestampMillis: Long,
+    nowMillis: Long,
+    graceMillis: Long = 60_000L
+): Boolean = timestampMillis > nowMillis + graceMillis
+
+internal fun combinePickedUtcDateWithLocalTime(
+    utcDateMillis: Long,
+    currentTimestampMillis: Long,
+    zone: ZoneId
+): Long {
+    val pickedDate = Instant.ofEpochMilli(utcDateMillis)
+        .atZone(ZoneOffset.UTC)
+        .toLocalDate()
+    val currentTime = Instant.ofEpochMilli(currentTimestampMillis)
+        .atZone(zone)
+        .toLocalTime()
+    return pickedDate.atTime(currentTime).atZone(zone).toInstant().toEpochMilli()
+}
+
+internal fun combineLocalDateWithPickedTime(
+    currentTimestampMillis: Long,
+    hour: Int,
+    minute: Int,
+    zone: ZoneId
+): Long {
+    val currentDate = Instant.ofEpochMilli(currentTimestampMillis)
+        .atZone(zone)
+        .toLocalDate()
+    return currentDate
+        .atTime(LocalTime.of(hour, minute))
+        .atZone(zone)
+        .toInstant()
+        .toEpochMilli()
 }
 
 internal fun localDateUtcMidnightMillis(timestampMillis: Long, zone: ZoneId): Long =

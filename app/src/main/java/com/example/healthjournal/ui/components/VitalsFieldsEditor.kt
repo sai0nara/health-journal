@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -63,6 +64,9 @@ internal val VitalsInputSaver = listSaver<VitalsInput, String>(
     }
 )
 
+/** Allows Compose UI tests to override AccessibilityManager touch-exploration detection cleanly. */
+internal val LocalTouchExplorationEnabledOverride = staticCompositionLocalOf<Boolean?> { null }
+
 /**
  * Requests focus on [focusRequester] and opens the software keyboard once [sheetState] reaches
  * [SheetValue.Expanded] (+ 1 composition frame) or whenever [selectedCategory] changes.
@@ -77,7 +81,8 @@ internal fun RequestFirstFieldFocusOnExpanded(
 ) {
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val isTouchExploration = remember(context) {
+    val touchExplorationOverride = LocalTouchExplorationEnabledOverride.current
+    val isTouchExploration = touchExplorationOverride ?: remember(context) {
         val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
         am?.isEnabled == true && am.isTouchExplorationEnabled
     }

@@ -368,7 +368,7 @@ object ValidateVitals {
         raw.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() }
 
     private fun round(value: Double, scale: Int): Double =
-        BigDecimal(value).setScale(scale, RoundingMode.HALF_UP).toDouble()
+        BigDecimal.valueOf(value).setScale(scale, RoundingMode.HALF_UP).toDouble()
 
     private fun formatBp(value: Double?): String =
         value?.let { UnitConverter.formatDouble(it) }.orEmpty()
@@ -392,7 +392,7 @@ object ValidateVitals {
     }
 
     private fun formatOneDecimal(value: Double): String =
-        BigDecimal(value)
+        BigDecimal.valueOf(value)
             .setScale(1, RoundingMode.HALF_UP)
             .stripTrailingZeros()
             .toPlainString()

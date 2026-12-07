@@ -2,7 +2,7 @@
 
 > The Jetpack Compose (Material 3) screens, reusable components, and theme that make up the app's interface.
 
-Last updated: 2026-12-05
+Last updated: 2026-12-07
 
 ## What lives here
 

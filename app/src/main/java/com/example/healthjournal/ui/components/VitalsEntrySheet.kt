@@ -66,13 +66,15 @@ fun VitalsEntrySheet(
         (hasStoredCategoryValue || !ValidateVitals.isCategoryBlank(input, selectedCategory))
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val firstFieldFocusRequester = remember { FocusRequester() }
+    var submitted by remember { mutableStateOf(false) }
 
     val submitIfValid: () -> Unit = {
-        if (canSave) {
+        if (canSave && !submitted) {
             ValidateVitals.toCategoryEntryVitals(input, selectedCategory, unitSystem)?.let {
+                submitted = true
                 onSave(selectedCategory, it)
             }
-        } else {
+        } else if (!canSave) {
             keyboardController?.hide()
         }
     }
