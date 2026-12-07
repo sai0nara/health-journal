@@ -90,7 +90,7 @@ fatal at boot, not as a test failure.
 ## Sources
 
 - `app/src/androidTest/java/com/example/healthjournal/ui/screens` — Compose screen tests live here, including the workout hub/session screens, preset warm-up editor, execution panel, summary, Manage Profiles flows, Add Entry Health Connect confirmation, Export PDF profile selector, and History swipe-to-archive safety/fallback tests.
-- `app/src/androidTest/java/com/example/healthjournal/ui/components` — Compose component tests live here, including the separate-vital-logging P0 suites (`SeparateVitalLoggingUiP0Test`, `SeparateVitalLoggingArea2UiP0Test`, `SeparateVitalLoggingArea3UiP0Test`).
+- `app/src/androidTest/java/com/example/healthjournal/ui/components` — Compose component tests live here, including `AboutAppDialogTest` (version/code/timestamp/type metadata rendering) and the separate-vital-logging P0 suites (`SeparateVitalLoggingUiP0Test`, `SeparateVitalLoggingArea2UiP0Test`, `SeparateVitalLoggingArea3UiP0Test`).
 - `app/src/androidTest/java/com/example/healthjournal/export/RestoreIntegrationTest.kt` — full v2 multi-profile and v1 legacy restore against a real Room database, including preset warm-up fields and profile-scoped media remapping.
 - `app/src/androidTest/java/com/example/healthjournal/pages` — page objects for the deletion suites and vitals sheet P0 suites (`VitalsSheetPage`, selectors and actions only).
 - `app/src/androidTest/java/com/example/healthjournal/util/RecordingHapticFeedback.kt` — recording `LocalHapticFeedback` used to assert gesture feedback.

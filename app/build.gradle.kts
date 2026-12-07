@@ -7,10 +7,42 @@ plugins {
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.Properties
+import java.util.TimeZone
+
+val versionPropertiesFile = rootProject.file("version.properties")
+if (!versionPropertiesFile.isFile) {
+    throw GradleException("Missing version.properties at ${versionPropertiesFile.absolutePath}")
+}
+val versionProps = Properties().apply {
+    versionPropertiesFile.inputStream().use { load(it) }
+}
+
+fun readRequiredVersionComponent(key: String, range: IntRange): Int {
+    val raw = versionProps.getProperty(key)?.trim()
+        ?: throw GradleException("Missing '$key' in version.properties")
+    val value = raw.toIntOrNull()
+        ?: throw GradleException("Invalid integer for '$key' in version.properties: '$raw'")
+    if (value !in range) {
+        throw GradleException("'$key' out of range $range in version.properties: $value")
+    }
+    return value
+}
+
+val versionMajor = readRequiredVersionComponent("VERSION_MAJOR", 0..214_747)
+val versionMinor = readRequiredVersionComponent("VERSION_MINOR", 0..99)
+val versionPatch = readRequiredVersionComponent("VERSION_PATCH", 0..99)
+val resolvedVersionCode = versionMajor * 10_000 + versionMinor * 100 + versionPatch
+if (resolvedVersionCode <= 0) {
+    throw GradleException("Derived versionCode must be > 0, got $resolvedVersionCode")
+}
+val resolvedVersionName = "$versionMajor.$versionMinor.$versionPatch"
 
 val includeBuildTimestamp = (project.findProperty("includeTimestamp") as? String) == "true"
 val resolvedBuildTimestamp: String = if (includeBuildTimestamp) {
-    SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
+    SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }.format(Date())
 } else {
     "dev"
 }
@@ -23,8 +55,8 @@ android {
         applicationId = "com.example.healthjournal"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
 
         buildConfigField("String", "BUILD_TIMESTAMP", "\"$resolvedBuildTimestamp\"")
 
@@ -97,13 +129,20 @@ androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
             val version = output.versionName.get()
-            output.outputFileName.set("app-${variant.name}-v$version-$resolvedBuildTimestamp.apk")
+            val fileName = when {
+                includeBuildTimestamp -> "app-${variant.name}-v$version-$resolvedBuildTimestamp.apk"
+                variant.name == "dist" -> "app-${variant.name}-v$version.apk"
+                else -> "app-${variant.name}-v$version-$resolvedBuildTimestamp.apk"
+            }
+            output.outputFileName.set(fileName)
         }
     }
 }
 
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("healthjournal.includeTimestamp", includeBuildTimestamp.toString())
+    systemProperty("healthjournal.versionPropertiesPath", versionPropertiesFile.absolutePath)
+    systemProperty("healthjournal.projectRootDir", rootProject.projectDir.absolutePath)
 }
 
 ksp {

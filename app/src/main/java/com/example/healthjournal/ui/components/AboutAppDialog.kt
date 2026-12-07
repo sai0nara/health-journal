@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -38,13 +39,16 @@ fun AboutAppDialog(onDismiss: () -> Unit) {
                         text = stringResource(
                             R.string.about_version_format,
                             BuildConfig.VERSION_NAME,
+                            BuildConfig.VERSION_CODE,
                             BuildConfig.BUILD_TIMESTAMP
                         ),
+                        modifier = Modifier.testTag("about_version_text"),
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
                 Text(
                     text = stringResource(R.string.about_build_type_format, BuildConfig.BUILD_TYPE),
+                    modifier = Modifier.testTag("about_build_type_text"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.outline
                 )

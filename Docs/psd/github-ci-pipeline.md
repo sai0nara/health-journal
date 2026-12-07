@@ -2,7 +2,7 @@
 
 > Technical design of the 3-job GitHub Actions workflow, JDK 25 toolchain configuration, cache-safe build timestamp gating, and Free-Tier quota guardrails.
 
-Last updated: 2026-12-02
+Last updated: 2026-12-07
 
 ## Overview
 
@@ -13,7 +13,7 @@ The pipeline implements `Docs/prd/github-ci-pipeline.md` using a lean 3-job work
 The pipeline splits verification into three decoupled jobs inside `.github/workflows/ci.yml`:
 
 1. **`docs-and-wiki` (always runs, `5` min ceiling):** Performs a full-history checkout (`fetch-depth: 0`) so `git log` commit dates remain available for `wiki/lint.py`, then executes the Python standard-library test suites and vault/docs linter.
-2. **`changes` (always runs, `5` min ceiling):** Uses `dorny/paths-filter@v3` with scoped `contents: read` + `pull-requests: read` permissions to determine whether Android source, Gradle configuration, or CI files changed.
+2. **`changes` (always runs, `5` min ceiling):** Uses `dorny/paths-filter@v3` with scoped `contents: read` + `pull-requests: read` permissions to determine whether Android source, Gradle/version configuration (`version.properties`), or CI files changed.
 3. **`android-check` (skipped on docs-only PRs, `25` min ceiling):** Validates the Gradle wrapper checksum, installs Temurin JDK 25, copies `.github/ci-gradle.properties` to `~/.gradle/gradle.properties`, configures `gradle/actions/setup-gradle@v4` with read-only cache access on non-`main` refs, and runs `:app:lintDebug`, `:app:testDebugUnitTest`, and `:app:assembleDist` in one Gradle invocation.
 
 **Testing seams:**
@@ -63,6 +63,8 @@ The pipeline splits verification into three decoupled jobs inside `.github/workf
 
 - `Docs/prd/github-ci-pipeline.md` — the requirements this specification implements.
 - `Docs/tests/github-ci-pipeline.md` — the test cases that verify these requirements and edge cases.
+- `Docs/prd/app-versioning.md` — single-source-of-truth SemVer and `dist` APK naming requirements.
+- `Docs/psd/app-versioning.md` — single-source-of-truth SemVer and `dist` APK naming design.
 - [[unit-tests]] — JVM unit suite executed in `android-check`.
 - [[overview]] — single-module project layout and build configuration overview.
 

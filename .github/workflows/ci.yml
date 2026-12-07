@@ -57,6 +57,7 @@ jobs:
               - 'build.gradle.kts'
               - 'settings.gradle.kts'
               - 'gradle.properties'
+              - 'version.properties'
               - 'gradlew'
               - '.github/**'
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Health Journal v1.1</string>
+    <string name="app_name">Health Journal</string>
     <string name="google_web_client_id">711442225372-va6du3n65splt5cf8pmng4b9h8flob5l.apps.googleusercontent.com</string>
     <string name="error_invalid_date_format">Invalid date format</string>
     <string name="error_date_in_future">Date cannot be in the future</string>
@@ -436,7 +436,7 @@
     <string name="about_title">About Health Journal</string>
     <string name="about_body">A modern health journal for personal event logging and health metric tracking.</string>
     <string name="about_version_label">Version:\u0020</string>
-    <string name="about_version_format">%1$s (Build: %2$s)</string>
+    <string name="about_version_format">%1$s (%2$d, Build: %3$s)</string>
     <string name="about_build_type_format">Build Type: %1$s</string>
 
     <!-- Permissions -->
