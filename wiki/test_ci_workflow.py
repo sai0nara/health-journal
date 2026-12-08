@@ -131,6 +131,7 @@ def test_ci_workflow_contract():
         "'build.gradle.kts'",
         "'settings.gradle.kts'",
         "'gradle.properties'",
+        "'version.properties'",
         "'gradlew'",
         "'.github/**'",
     ):

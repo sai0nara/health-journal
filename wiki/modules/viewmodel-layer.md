@@ -2,7 +2,7 @@
 
 > The MVVM state holders: each feature's ViewModel exposes `StateFlow` state and orchestrates calls into the data layer.
 
-Last updated: 2026-11-30
+Last updated: 2026-12-05
 
 ## What lives here
 
@@ -16,13 +16,14 @@ data layer directly — ViewModels are the only path between the two.
 
 ## Key components
 
-- `TodayDashboardViewModel` — aggregates active-profile vitals slides, rolling 7-day workout progress against `GoalsRepository.workoutWeeklyTarget`, weight sparkline and weekly delta, today's Eat Diary calories/macros/water summary (`TodayNutritionCardState`), recent workout presets, quick water / wall-clock meal slot helpers, and the 5-item Recent Activity timeline (including `TodayActivityCategory.NUTRITION`) into `TodayDashboardUiState`.
+- `TodayDashboardViewModel` — aggregates active-profile vitals slides in canonical cardiovascular-first order, rolling 7-day workout progress against `GoalsRepository.workoutWeeklyTarget`, weight sparkline and weekly delta, today's Eat Diary calories/macros/water summary (`TodayNutritionCardState`), recent workout presets, quick water / wall-clock meal slot helpers, direct standalone vital logging (`logVital`), and the 5-item Recent Activity timeline (including `TodayActivityCategory.NUTRITION`) into `TodayDashboardUiState`.
+- `VitalsViewModel` — drives `VitalsScreen` trend points, time-window decimation, summary stats, standalone vital logging (`logVital`), and non-destructive category-scoped deletion (`deleteVital` clears only the active tab's columns when prose, attachments, or other vitals remain, soft-deleting only empty standalone rows) with 5-second Undo restoration.
 - `EatDiaryViewModel` — drives Eat Diary daily calorie/macro/water aggregation, 4 meal slots, rapid double-tap guards, `5 s` Undo deletion timers with deferred sandboxed meal photo cleanup, debounced online food search, and barcode lookup states.
 - `JournalViewModel` — the journal feed and entry editing flows, plus the
   Drive-sync state mapped from WorkManager progress: status text, the
   manual-sync spinner gate, and an auth-required flag the Settings screen
   turns into an in-place re-authorize action. It also owns manual-vitals writes
-  (`updateVitals` and the create/update vitals fields), marking the entry
+  (`updateVitals`, category-scoped `updateVitalCategory` partial patching with `#Health` tag hygiene, and the create/update vitals fields), marking the entry
   pending sync while preserving its text, tags, media, and archive state.
 - `BodyMeasurementViewModel` / `BodyAnalyticsViewModel` — measurement capture and
   the weight/trend analytics the measurements screens render.
@@ -61,7 +62,8 @@ data layer directly — ViewModels are the only path between the two.
 
 ## Sources
 
-- `app/src/main/java/com/example/healthjournal/viewmodel/TodayDashboardViewModel.kt` — Today dashboard state aggregation across vitals, workouts, measurements, nutrition/water, goals, presets, and recent activity.
+- `app/src/main/java/com/example/healthjournal/viewmodel/TodayDashboardViewModel.kt` — Today dashboard state aggregation across vitals, workouts, measurements, nutrition/water, goals, presets, direct `logVital`, and recent activity.
+- `app/src/main/java/com/example/healthjournal/viewmodel/VitalsViewModel.kt` — vitals trends state pipeline, `VitalMetricTab` order, standalone logging, and non-destructive deletion + Undo.
 - `app/src/main/java/com/example/healthjournal/viewmodel/EatDiaryViewModel.kt` — Eat Diary screen state, Undo timers, online search debounce, and barcode lookup state machine.
 - `app/src/main/java/com/example/healthjournal/viewmodel/JournalViewModel.kt` — journal feed state, explicit-profile writes, and Health Connect target capture.
 - `app/src/main/java/com/example/healthjournal/viewmodel/BodyMeasurementViewModel.kt` — measurement capture state and explicit-profile writes.

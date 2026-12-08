@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Health Journal v1.1</string>
+    <string name="app_name">Health Journal</string>
     <string name="google_web_client_id">711442225372-va6du3n65splt5cf8pmng4b9h8flob5l.apps.googleusercontent.com</string>
     <string name="error_invalid_date_format">Invalid date format</string>
     <string name="error_date_in_future">Date cannot be in the future</string>
@@ -436,7 +436,7 @@
     <string name="about_title">About Health Journal</string>
     <string name="about_body">A modern health journal for personal event logging and health metric tracking.</string>
     <string name="about_version_label">Version:\u0020</string>
-    <string name="about_version_format">%1$s (Build: %2$s)</string>
+    <string name="about_version_format">%1$s (%2$d, Build: %3$s)</string>
     <string name="about_build_type_format">Build Type: %1$s</string>
 
     <!-- Permissions -->
@@ -554,6 +554,22 @@
 
     <!-- Vitals & Trends -->
     <string name="vital_log_sheet_title">Log Vital</string>
+    <string name="vital_log_title_bp">Log Blood Pressure</string>
+    <string name="vital_log_title_hr">Log Heart Rate</string>
+    <string name="vital_log_title_glucose">Log Blood Glucose</string>
+    <string name="vital_log_title_temperature">Log Body Temperature</string>
+    <string name="vital_log_title_spo2">Log SpO2</string>
+    <string name="vital_add_title_bp">Add Blood Pressure</string>
+    <string name="vital_add_title_hr">Add Heart Rate</string>
+    <string name="vital_add_title_glucose">Add Blood Glucose</string>
+    <string name="vital_add_title_temperature">Add Body Temperature</string>
+    <string name="vital_add_title_spo2">Add SpO2</string>
+    <string name="vital_edit_title_bp">Edit Blood Pressure</string>
+    <string name="vital_edit_title_hr">Edit Heart Rate</string>
+    <string name="vital_edit_title_glucose">Edit Blood Glucose</string>
+    <string name="vital_edit_title_temperature">Edit Body Temperature</string>
+    <string name="vital_edit_title_spo2">Edit SpO2</string>
+    <string name="vitals_cd_pick_time">Pick time</string>
     <string name="vitals_chart_empty">No readings recorded in this window</string>
     <string name="vitals_chart_content_description">%1$s trend chart, %2$d data points</string>
     <string name="vitals_chart_daily_mean">Daily Mean (N=%1$d, range: %2$s - %3$s)</string>
@@ -615,6 +631,8 @@
     <string name="today_quick_log_presets">Workout Presets</string>
     <string name="today_quick_log_manage_presets">Manage Presets</string>
     <string name="today_quick_log_vitals">Log Vitals</string>
+    <string name="quick_log_vitals_picker_title">Choose Vital to Log</string>
+    <string name="quick_log_vitals_back_cd">Back to Quick Log</string>
     <string name="today_quick_log_workout">Start Workout</string>
     <string name="today_quick_log_measurement">Log Measurement</string>
     <string name="today_quick_log_meal">Log Meal</string>

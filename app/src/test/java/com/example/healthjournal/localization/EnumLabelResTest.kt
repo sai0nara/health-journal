@@ -76,4 +76,42 @@ class EnumLabelResTest {
             missingDefault.isEmpty() && missingRussian.isEmpty()
         )
     }
+
+    @Test
+    fun vitalCategoryTitlesAndPickerStrings_existInBothCatalogs() {
+        val idToName = R.string::class.java.fields.associate { it.getInt(null) to it.name }
+        val resDir = resolveResDir()
+        val defaultKeys = stringKeys(File(resDir, "values/strings.xml"))
+        val russianKeys = stringKeys(File(resDir, "values-ru/strings.xml"))
+
+        val requiredIds = listOf(
+            R.string.vital_log_title_bp,
+            R.string.vital_log_title_hr,
+            R.string.vital_log_title_glucose,
+            R.string.vital_log_title_temperature,
+            R.string.vital_log_title_spo2,
+            R.string.vital_add_title_bp,
+            R.string.vital_add_title_hr,
+            R.string.vital_add_title_glucose,
+            R.string.vital_add_title_temperature,
+            R.string.vital_add_title_spo2,
+            R.string.vital_edit_title_bp,
+            R.string.vital_edit_title_hr,
+            R.string.vital_edit_title_glucose,
+            R.string.vital_edit_title_temperature,
+            R.string.vital_edit_title_spo2,
+            R.string.quick_log_vitals_picker_title,
+            R.string.quick_log_vitals_back_cd,
+            R.string.vitals_cd_pick_time
+        )
+
+        val names = requiredIds.map { idToName.getValue(it) }
+        val missingDefault = names.filter { it !in defaultKeys }
+        val missingRussian = names.filter { it !in russianKeys }
+        assertTrue(
+            "vital category keys missing from values/strings.xml: $missingDefault; " +
+                "missing from values-ru/strings.xml: $missingRussian",
+            missingDefault.isEmpty() && missingRussian.isEmpty()
+        )
+    }
 }

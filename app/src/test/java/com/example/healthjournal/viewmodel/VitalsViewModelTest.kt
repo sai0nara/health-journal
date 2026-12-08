@@ -62,6 +62,20 @@ class VitalsViewModelTest {
     }
 
     @Test
+    fun vitalMetricTab_followsCanonicalCardiovascularFirstOrder() {
+        assertEquals(
+            listOf(
+                VitalMetricTab.BLOOD_PRESSURE,
+                VitalMetricTab.HEART_RATE,
+                VitalMetricTab.BLOOD_GLUCOSE,
+                VitalMetricTab.BODY_TEMPERATURE,
+                VitalMetricTab.SPO2
+            ),
+            VitalMetricTab.entries
+        )
+    }
+
+    @Test
     fun initialState_defaultsToBloodPressure_30Days_andEmptyWhenNoData() = runTest {
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -301,5 +315,170 @@ class VitalsViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
         assertFalse(viewModel.uiState.value.isUndoActive)
         assertEquals(null, viewModel.uiState.value.lastDeletedEntry)
+    }
+
+    @Test
+    fun deleteVital_bpOnPairedEntry_clearsOnlyBp_preservesHeartRate_andRestoresOnUndo() = runTest {
+        val now = System.currentTimeMillis()
+        val paired = JournalEntry(
+            entry_id = "paired-1",
+            description = com.example.healthjournal.domain.EntryKindTag.VITALS_DESCRIPTION,
+            timestamp = now,
+            bp_systolic = 122.0,
+            bp_diastolic = 80.0,
+            heart_rate_avg = 68,
+            isSynced = true,
+            syncStatus = "SYNCED"
+        )
+        vitalsFlow.value = listOf(paired)
+        viewModel.selectMetricTab(VitalMetricTab.BLOOD_PRESSURE)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.deleteVital(paired)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val updated = io.mockk.slot<JournalEntry>()
+        coVerify(exactly = 1) { journalRepository.insert(SELF_PROFILE_ID, capture(updated)) }
+        coVerify(exactly = 0) { journalRepository.delete(any<String>(), any<String>()) }
+        assertEquals(null, updated.captured.bp_systolic)
+        assertEquals(null, updated.captured.bp_diastolic)
+        assertEquals(68, updated.captured.heart_rate_avg)
+        assertEquals("PENDING_SYNC", updated.captured.syncStatus)
+        assertFalse(updated.captured.isSynced!!)
+        assertTrue(viewModel.uiState.value.isEmpty)
+
+        // Heart Rate tab still sees the preserved HR on this entry
+        viewModel.selectMetricTab(VitalMetricTab.HEART_RATE)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isEmpty)
+
+        // Undo restores exact original entry
+        viewModel.undoDelete()
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify { journalRepository.insert(SELF_PROFILE_ID, paired) }
+    }
+
+    @Test
+    fun deleteVital_hrOnPairedEntry_clearsOnlyHeartRate_andPreservesBp() = runTest {
+        val paired = JournalEntry(
+            entry_id = "paired-2",
+            description = com.example.healthjournal.domain.EntryKindTag.VITALS_DESCRIPTION,
+            timestamp = System.currentTimeMillis(),
+            bp_systolic = 118.0,
+            bp_diastolic = 76.0,
+            heart_rate_avg = 64
+        )
+        vitalsFlow.value = listOf(paired)
+        viewModel.selectMetricTab(VitalMetricTab.HEART_RATE)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.deleteVital(paired)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val updated = io.mockk.slot<JournalEntry>()
+        coVerify(exactly = 1) { journalRepository.insert(SELF_PROFILE_ID, capture(updated)) }
+        coVerify(exactly = 0) { journalRepository.delete(any<String>(), any<String>()) }
+        assertEquals(118.0, updated.captured.bp_systolic!!, 0.001)
+        assertEquals(76.0, updated.captured.bp_diastolic!!, 0.001)
+        assertEquals(null, updated.captured.heart_rate_avg)
+
+        viewModel.undoDelete()
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify { journalRepository.insert(SELF_PROFILE_ID, paired) }
+    }
+
+    @Test
+    fun deleteVital_onEntryWithNoteProseOrAttachments_clearsOnlyVitalColumn() = runTest {
+        val noted = JournalEntry(
+            entry_id = "noted-1",
+            description = "Doctor visit",
+            timestamp = System.currentTimeMillis(),
+            photo_urls = listOf("file://p1.jpg"),
+            blood_glucose_mmol = 5.5
+        )
+        vitalsFlow.value = listOf(noted)
+        viewModel.selectMetricTab(VitalMetricTab.BLOOD_GLUCOSE)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.deleteVital(noted)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val updated = io.mockk.slot<JournalEntry>()
+        coVerify(exactly = 1) { journalRepository.insert(SELF_PROFILE_ID, capture(updated)) }
+        coVerify(exactly = 0) { journalRepository.delete(any<String>(), any<String>()) }
+        assertEquals(null, updated.captured.blood_glucose_mmol)
+        assertEquals("Doctor visit", updated.captured.description)
+    }
+
+    @Test
+    fun deleteVital_soleVitalOnStandalonePlaceholder_softDeletesRow_andUndoRestores() = runTest {
+        val standalone = JournalEntry(
+            entry_id = "standalone-1",
+            description = com.example.healthjournal.domain.EntryKindTag.VITALS_DESCRIPTION,
+            timestamp = System.currentTimeMillis(),
+            spo2_percent = 98
+        )
+        vitalsFlow.value = listOf(standalone)
+        viewModel.selectMetricTab(VitalMetricTab.SPO2)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        viewModel.deleteVital(standalone)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify(exactly = 1) { journalRepository.delete(SELF_PROFILE_ID, "standalone-1") }
+        coVerify(exactly = 0) { journalRepository.insert(any<String>(), any()) }
+
+        viewModel.undoDelete()
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 1) { journalRepository.insert(SELF_PROFILE_ID, standalone) }
+    }
+
+    @Test
+    fun deleteVital_doesNotMaskLaterReAddedVitalOnSameEntry_andDatePickerUsesLocalDateUtcMidnight() = runTest {
+        val now = System.currentTimeMillis()
+        val initial = JournalEntry(
+            entry_id = "re-add-1",
+            description = "Morning walk",
+            timestamp = now,
+            lastModified = 1_000L,
+            heart_rate_avg = 72
+        )
+        vitalsFlow.value = listOf(initial)
+        viewModel.selectMetricTab(VitalMetricTab.HEART_RATE)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertFalse(viewModel.uiState.value.isEmpty)
+
+        // Delete HR non-destructively; optimistic clear hides HR while snapshot lastModified == 1_000L
+        viewModel.deleteVital(initial)
+        testDispatcher.scheduler.advanceUntilIdle()
+        assertTrue(viewModel.uiState.value.isEmpty)
+        viewModel.dismissUndo()
+
+        // Later edit on HistoryScreen re-adds HR onto the same entry with an updated lastModified
+        val reAdded = initial.copy(heart_rate_avg = 80, lastModified = 2_000L)
+        vitalsFlow.value = listOf(reAdded)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertFalse(viewModel.uiState.value.isEmpty)
+        assertEquals(80.0, viewModel.uiState.value.points.single().value, 0.001)
+
+        // Verify localDateUtcMidnightMillis preserves local calendar date across positive & negative UTC offsets
+        val warsaw = java.time.ZoneId.of("Europe/Warsaw")
+        val postMidnightLocal = java.time.ZonedDateTime.of(2026, 12, 5, 0, 30, 0, 0, warsaw).toInstant().toEpochMilli()
+        val expectedDec5UtcMidnight = java.time.LocalDate.of(2026, 12, 5)
+            .atStartOfDay(java.time.ZoneOffset.UTC)
+            .toInstant()
+            .toEpochMilli()
+        assertEquals(
+            expectedDec5UtcMidnight,
+            com.example.healthjournal.ui.components.localDateUtcMidnightMillis(postMidnightLocal, warsaw)
+        )
+
+        val newYork = java.time.ZoneId.of("America/New_York")
+        val eveningLocal = java.time.ZonedDateTime.of(2026, 12, 5, 21, 15, 0, 0, newYork).toInstant().toEpochMilli()
+        assertEquals(
+            expectedDec5UtcMidnight,
+            com.example.healthjournal.ui.components.localDateUtcMidnightMillis(eveningLocal, newYork)
+        )
     }
 }

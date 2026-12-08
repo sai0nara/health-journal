@@ -2,7 +2,7 @@
 
 > Glanceable MVVM dashboard (`TodayDashboardViewModel` + `MainScreen`), 4-tab `TodayBottomBar`, Quick-Log bottom sheet, and relocated secondary navigation (`ProfileSwitcher` Personal Card, `HistoryScreen` Archive overflow, `MoreScreen`, and weekly workout target in `SettingsScreen`).
 
-Last updated: 2026-11-15
+Last updated: 2026-12-05
 
 ## Overview
 
@@ -16,10 +16,10 @@ Key design trade-offs:
 ## Architecture
 
 - **Data / Goals**: `GoalsRepository` persists `WORKOUT_WEEKLY_TARGET` in `goals` alongside existing body-measurement goals, clamped to the supported weekly range via `setWorkoutWeeklyTarget`.
-- **ViewModel**: `TodayDashboardViewModel` (with `TodayDashboardViewModel.Factory` in `MainActivity`) observes active profile changes (`flatMapLatest`), computes up to five `TodayVitalSlide` entries (hiding unlogged parameters while guaranteeing one empty-state slide), builds `TodayWorkoutsCardState` for the current ISO week, builds `TodayMeasurementsCardState` with sparkline points and weekly delta, and maps recent entries into at most five `TodayActivityItem`s.
+- **ViewModel**: `TodayDashboardViewModel` (with `TodayDashboardViewModel.Factory` in `MainActivity`) observes active profile changes (`flatMapLatest`), computes up to five `TodayVitalSlide` entries in canonical cardiovascular-first order (hiding unlogged parameters while guaranteeing one empty-state slide), builds `TodayWorkoutsCardState` for the current ISO week, builds `TodayMeasurementsCardState` with sparkline points and weekly delta, maps recent entries into at most five `TodayActivityItem`s, and persists standalone quick-logged vitals via `logVital` (`JournalRepository.logStandaloneVital` + `onVitalSaved` sync hook).
 - **UI**:
-  - `MainScreen` renders the top bar (`ProfileSwitcher` with `Personal Card` menu item), `Today's Overview` (`HorizontalPager` Vitals card + pager dots, `Workouts` ring card, `Measurements` single-line card + sparkline), `Recent Activity` timeline, `+ Log` gradient FAB, and `TodayBottomBar`.
-  - `QuickLogBottomSheet` presents up to three user `WorkoutPreset` chips (or a `Manage Presets` shortcut when empty) and four quick-log shortcuts (`Vitals`, `Workout`, `Measurement`, `Note / Journal`).
+  - `MainScreen` renders the top bar (`ProfileSwitcher` with `Personal Card` menu item), `Today's Overview` (`HorizontalPager` Vitals card + pager dots, `Workouts` ring card, `Measurements` single-line card + sparkline), `Recent Activity` timeline, `+ Log` gradient FAB, `TodayBottomBar`, and a direct single-category `VitalLogSheet` host (`pendingVitalLogTab`).
+  - `QuickLogBottomSheet` presents up to three user `WorkoutPreset` chips (or a `Manage Presets` shortcut when empty) and logging shortcuts (`Log Vitals`, `Workout`, `Measurement`, `Meal`, `Note / Journal`), with `Log Vitals` transitioning in-place (`QuickLogStep.VITALS_PICKER`) to a 5-vital category picker (with Back navigation) that launches `VitalLogSheet` directly on `MainScreen`.
   - `VitalsScreen` accepts an optional `initialMetric: VitalMetricTab?` so tapping a Vitals slide opens `Trends` on the matching tab.
   - `HistoryScreen` exposes `Archive` inside its overflow menu (`onOpenArchive`), and `SettingsScreen` provides a weekly workout goal stepper (`weeklyWorkoutTarget` / `onWeeklyWorkoutTargetChange`).
 
@@ -27,7 +27,7 @@ Key design trade-offs:
 
 1. User launches the app on `"main"` (`MainScreen`); `MainActivity` collects `TodayDashboardViewModel.uiState`, `workoutPresets`, and `activeProfileId`.
 2. `TodayDashboardViewModel` reacts to `ProfileRepository.activeProfileId` and combines entries, body measurements, and `GoalsRepository.workoutWeeklyTarget` into `TodayDashboardUiState`.
-3. Tapping `+ Log` opens `QuickLogBottomSheet`; choosing a preset or shortcut navigates to `addEntry` / `addEntry?workoutType=...` / `vitals` / `measurements`.
+3. Tapping `+ Log` opens `QuickLogBottomSheet`; choosing `Log Vitals` transitions the sheet in-place to the 5-vital picker, and selecting a vital dismisses `QuickLogBottomSheet` and opens `VitalLogSheet` directly on `MainScreen` (saving via `TodayDashboardViewModel.logVital` without leaving `Today`); other shortcuts navigate to `add_entry` / `workout` / `measurements` / `eat_diary`.
 4. Tapping a Vitals slide stores the selected `VitalMetricTab` in `MainActivity` and navigates to `"vitals"`, where `VitalsScreen` selects that tab via `LaunchedEffect`.
 5. Switching tabs in `TodayBottomBar` navigates between `"main"`, `"history"`, `"vitals"`, and `"more"` with single-top state preservation.
 6. Opening `ProfileSwitcher` offers `Personal Card` (`onPersonalCard` -> `"personalCard"`); opening `HistoryScreen` overflow offers `Archive` (`onOpenArchive` -> `"archive"`).
@@ -37,10 +37,11 @@ Key design trade-offs:
 | Component | File | Responsibility |
 |---|---|---|
 | Weekly workout target | `app/src/main/java/com/example/healthjournal/data/GoalsRepository.kt` | Stores and clamps `WORKOUT_WEEKLY_TARGET` |
-| Dashboard ViewModel | `app/src/main/java/com/example/healthjournal/viewmodel/TodayDashboardViewModel.kt` | Aggregates Vitals slides, Workouts progress, Measurements sparkline, and Recent Activity |
-| Today screen | `app/src/main/java/com/example/healthjournal/ui/screens/MainScreen.kt` | Renders Today's Overview, Recent Activity, `+ Log` FAB, and Quick-Log sheet host |
+| Dashboard ViewModel | `app/src/main/java/com/example/healthjournal/viewmodel/TodayDashboardViewModel.kt` | Aggregates Vitals slides, Workouts progress, Measurements sparkline, and Recent Activity; persists Quick-Log vitals via `logVital` |
+| Today screen | `app/src/main/java/com/example/healthjournal/ui/screens/MainScreen.kt` | Renders Today's Overview, Recent Activity, `+ Log` FAB, Quick-Log sheet host, and direct `VitalLogSheet` host |
 | Bottom navigation | `app/src/main/java/com/example/healthjournal/ui/components/TodayBottomBar.kt` | Persistent 4-tab bar (`Today`, `History`, `Trends`, `More`) |
-| Quick-Log sheet | `app/src/main/java/com/example/healthjournal/ui/components/QuickLogBottomSheet.kt` | Preset chips and category logging shortcuts |
+| Quick-Log sheet | `app/src/main/java/com/example/healthjournal/ui/components/QuickLogBottomSheet.kt` | Preset chips, category logging shortcuts, and in-sheet 5-vital picker (`QuickLogStep.VITALS_PICKER`) |
+| Vital log sheet | `app/src/main/java/com/example/healthjournal/ui/components/VitalLogSheet.kt` | Single-category vital logging sheet launched directly from Quick-Log |
 | More hub | `app/src/main/java/com/example/healthjournal/ui/screens/MoreScreen.kt` | Houses `Settings`, `Export Data`, `Presets`, and `About` |
 | Profile menu | `app/src/main/java/com/example/healthjournal/ui/components/ProfileSwitcher.kt` | Adds `Personal Card` entry above `Manage Profiles` |
 | History overflow | `app/src/main/java/com/example/healthjournal/ui/screens/HistoryScreen.kt` | Exposes `Archive` in the top-bar overflow menu |
@@ -78,7 +79,8 @@ Key design trade-offs:
 - `app/src/main/java/com/example/healthjournal/viewmodel/TodayDashboardViewModel.kt` — dashboard state aggregation.
 - `app/src/main/java/com/example/healthjournal/ui/screens/MainScreen.kt` — Today Dashboard UI.
 - `app/src/main/java/com/example/healthjournal/ui/components/TodayBottomBar.kt` — 4-tab bottom navigation bar.
-- `app/src/main/java/com/example/healthjournal/ui/components/QuickLogBottomSheet.kt` — Quick-Log bottom sheet.
+- `app/src/main/java/com/example/healthjournal/ui/components/QuickLogBottomSheet.kt` — Quick-Log bottom sheet and 5-vital picker.
+- `app/src/main/java/com/example/healthjournal/ui/components/VitalLogSheet.kt` — single-category vital logging sheet.
 - `app/src/main/java/com/example/healthjournal/ui/screens/MoreScreen.kt` — More navigation hub.
 - `app/src/main/java/com/example/healthjournal/ui/components/ProfileSwitcher.kt` — Personal Card menu entry.
 - `app/src/main/java/com/example/healthjournal/ui/screens/HistoryScreen.kt` — Archive overflow menu entry.

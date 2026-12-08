@@ -2,14 +2,15 @@
 
 > What the health-journal app is, how it is laid out, and how a user-facing action flows through the MVVM layers.
 
-Last updated: 2026-12-02
+Last updated: 2026-12-07
 
 ## What this app is
 
 A single-module Android health journal for personal event logging and health metric
 tracking. UI is Jetpack Compose (Material 3), persistence is Room, and the code
 follows MVVM with a repository layer. The module at `app/:app` (see the module build
-file) contains everything; there are no separate sub-projects. Builds and JVM unit
+file) contains everything; there are no separate sub-projects. App Semantic Versioning
+(`versionName` / `versionCode`) is driven solely by `version.properties`. Builds and JVM unit
 tests run on a JDK 25 Gradle toolchain (targeting JVM 21 bytecode for Android D8/Kotlin
 compatibility), gated on GitHub Actions by `.github/workflows/ci.yml`.
 
@@ -45,5 +46,6 @@ A user-facing action follows MVVM top-to-bottom:
 
 ## Sources
 
+- `version.properties` — single source of truth for app SemVer (`VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_PATCH`) consumed by `app/build.gradle.kts`.
 - `app/build.gradle.kts` — single-module build, JDK 25 toolchain, SDK levels, runner, dependencies.
 - `.github/workflows/ci.yml` — automated CI pipeline running docs lint, Android Lint, JVM unit tests, and `dist` APK assembly.

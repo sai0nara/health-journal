@@ -1,17 +1,20 @@
 package com.example.healthjournal.ui.components
 
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import com.example.healthjournal.data.local.JournalEntry
 import com.example.healthjournal.data.local.UnitSystem
 import com.example.healthjournal.domain.EntryVitals
+import com.example.healthjournal.domain.VitalCategory
 import com.example.healthjournal.ui.theme.HealthJournalTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,8 +23,9 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Compose tests for the card quick-add vitals sheet: display-unit prefill,
- * inline validation, canonical conversion on save, and clearing behavior.
+ * Compose tests for the card quick-add vitals sheet: single-category separation,
+ * first-populated default category, display-unit prefill, first-field focus,
+ * inline validation, canonical conversion on save, and category-scoped clearing.
  */
 class VitalsEntrySheetTest {
 
@@ -43,7 +47,7 @@ class VitalsEntrySheetTest {
         entry: JournalEntry = storedEntry(),
         unitSystem: UnitSystem = UnitSystem.METRIC,
         onDismiss: () -> Unit = {},
-        onSave: (EntryVitals) -> Unit = {}
+        onSave: (VitalCategory, EntryVitals) -> Unit = { _, _ -> }
     ) {
         composeTestRule.setContent {
             HealthJournalTheme {
@@ -62,45 +66,64 @@ class VitalsEntrySheetTest {
     }
 
     @Test
-    fun sheet_prefillsStoredVitalsInMetricUnits() {
+    fun sheet_prefillsBloodPressureCategory_hidesOtherCategories_andFocusesSystolic() {
         showSheet()
 
-        composeTestRule.onNodeWithTag("vitals_sheet_title").assertTextContains("Vitals")
-        composeTestRule.onNodeWithTag("vitals_field_systolic").assertTextContains("120")
+        composeTestRule.onNodeWithTag("vitals_sheet_title").assertTextContains("Edit Blood Pressure")
+        composeTestRule.onNodeWithTag("vitals_field_systolic").assertTextContains("120").assertIsFocused()
         composeTestRule.onNodeWithTag("vitals_field_diastolic").assertTextContains("80")
         composeTestRule.onNodeWithTag("vitals_field_hr").assertTextContains("72")
-        composeTestRule.onNodeWithTag("vitals_field_glucose").assertTextContains("5.4")
-        composeTestRule.onNodeWithTag("vitals_field_temperature").assertTextContains("36.6")
-        composeTestRule.onNodeWithTag("vitals_field_spo2").assertTextContains("98")
+        composeTestRule.onNodeWithTag("vitals_field_glucose").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("vitals_field_temperature").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("vitals_field_spo2").assertDoesNotExist()
     }
 
     @Test
-    fun sheet_imperial_prefillsConvertedGlucoseAndTemperature() {
+    fun sheet_hrOnlyEntry_opensOnHeartRate_andFocusesHr() {
+        showSheet(entry = JournalEntry(entry_id = "hr-only", description = "Run", heart_rate_avg = 72))
+
+        composeTestRule.onNodeWithTag("vitals_sheet_title").assertTextContains("Edit Heart Rate")
+        composeTestRule.onNodeWithTag("vitals_field_hr").assertTextContains("72").assertIsFocused()
+        composeTestRule.onNodeWithTag("vitals_field_systolic").assertDoesNotExist()
+    }
+
+    @Test
+    fun sheet_imperial_switchingChips_prefillsConvertedGlucoseAndTemperature() {
         showSheet(unitSystem = UnitSystem.IMPERIAL)
 
-        composeTestRule.onNodeWithTag("vitals_field_glucose").assertTextContains("97")
-        composeTestRule.onNodeWithTag("vitals_field_temperature").assertTextContains("97.9")
         composeTestRule.onNodeWithTag("vitals_field_systolic").assertTextContains("120")
+
+        composeTestRule.onNodeWithTag("vital_category_chip_BLOOD_GLUCOSE").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("vitals_sheet_title").assertTextContains("Edit Blood Glucose")
+        composeTestRule.onNodeWithTag("vitals_field_glucose").assertTextContains("97").assertIsFocused()
+
+        composeTestRule.onNodeWithTag("vital_category_chip_BODY_TEMPERATURE").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("vitals_sheet_title").assertTextContains("Edit Body Temperature")
+        composeTestRule.onNodeWithTag("vitals_field_temperature").assertTextContains("97.9").assertIsFocused()
     }
 
     @Test
-    fun sheet_save_returnsCanonicalVitals() {
-        var saved: EntryVitals? = null
-        showSheet(onSave = { saved = it })
+    fun sheet_save_emitsActiveCategoryPatchOnly() {
+        var savedCategory: VitalCategory? = null
+        var savedVitals: EntryVitals? = null
+        showSheet(onSave = { category, vitals ->
+            savedCategory = category
+            savedVitals = vitals
+        })
 
         composeTestRule.onNodeWithTag("vitals_save").assertIsEnabled()
         composeTestRule.onNodeWithTag("vitals_save").performClick()
 
+        assertEquals(VitalCategory.BLOOD_PRESSURE, savedCategory)
         assertEquals(
             EntryVitals(
                 bpSystolic = 120.0,
                 bpDiastolic = 80.0,
-                heartRate = 72,
-                bloodGlucoseMmol = 5.4,
-                bodyTemperatureC = 36.6,
-                spo2Percent = 98
+                heartRate = 72
             ),
-            saved
+            savedVitals
         )
     }
 
@@ -108,7 +131,7 @@ class VitalsEntrySheetTest {
     fun sheet_cancel_dismissesWithoutSaving() {
         var dismissed = false
         var saved: EntryVitals? = null
-        showSheet(onDismiss = { dismissed = true }, onSave = { saved = it })
+        showSheet(onDismiss = { dismissed = true }, onSave = { _, it -> saved = it })
 
         composeTestRule.onNodeWithTag("vitals_field_systolic").performTextClearance()
         typeInto("vitals_field_systolic", "130")
@@ -119,9 +142,11 @@ class VitalsEntrySheetTest {
     }
 
     @Test
-    fun sheet_blankEntry_saveDisabled() {
+    fun sheet_blankEntry_showsAddBloodPressure_focusesSystolic_andSaveDisabled() {
         showSheet(entry = JournalEntry(entry_id = "blank", description = "Plain"))
 
+        composeTestRule.onNodeWithTag("vitals_sheet_title").assertTextContains("Add Blood Pressure")
+        composeTestRule.onNodeWithTag("vitals_field_systolic").assertIsFocused()
         composeTestRule.onNodeWithTag("vitals_save").assertIsNotEnabled()
     }
 
@@ -139,6 +164,8 @@ class VitalsEntrySheetTest {
     fun sheet_outOfRange_showsDisplayBounds() {
         showSheet(entry = JournalEntry(entry_id = "blank", description = "Plain"))
 
+        composeTestRule.onNodeWithTag("vital_category_chip_BLOOD_GLUCOSE").performClick()
+        composeTestRule.waitForIdle()
         typeInto("vitals_field_glucose", "0.5")
 
         composeTestRule.onNodeWithText("Must be between 1 and 50 mmol/L").assertExists()
@@ -146,37 +173,42 @@ class VitalsEntrySheetTest {
     }
 
     @Test
-    fun sheet_clearingAllFields_savesEmptyVitals() {
+    fun sheet_clearingActiveCategoryField_savesEmptyVitalsForThatCategory() {
+        var savedCategory: VitalCategory? = null
         var saved: EntryVitals? = null
-        showSheet(onSave = { saved = it })
+        showSheet(onSave = { cat, vitals ->
+            savedCategory = cat
+            saved = vitals
+        })
 
-        listOf(
-            "vitals_field_systolic",
-            "vitals_field_diastolic",
-            "vitals_field_hr",
-            "vitals_field_glucose",
-            "vitals_field_temperature",
-            "vitals_field_spo2"
-        ).forEach { composeTestRule.onNodeWithTag(it).performTextClearance() }
+        composeTestRule.onNodeWithTag("vital_category_chip_SPO2").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag("vitals_field_spo2").performTextClearance()
 
         composeTestRule.onNodeWithTag("vitals_save").assertIsEnabled()
         composeTestRule.onNodeWithTag("vitals_save").performClick()
 
+        assertEquals(VitalCategory.SPO2, savedCategory)
         assertEquals(EntryVitals(), saved)
     }
 
     @Test
-    fun sheet_imperialInput_convertsOnSave() {
+    fun sheet_imperialInput_convertsOnSaveForActiveCategory() {
+        var savedCategory: VitalCategory? = null
         var saved: EntryVitals? = null
-        showSheet(unitSystem = UnitSystem.IMPERIAL, onSave = { saved = it })
+        showSheet(unitSystem = UnitSystem.IMPERIAL, onSave = { cat, vitals ->
+            savedCategory = cat
+            saved = vitals
+        })
 
-        composeTestRule.onNodeWithTag("vitals_field_glucose").performTextClearance()
-        typeInto("vitals_field_glucose", "97")
+        composeTestRule.onNodeWithTag("vital_category_chip_BODY_TEMPERATURE").performScrollTo().performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithTag("vitals_field_temperature").performTextClearance()
         typeInto("vitals_field_temperature", "98.6")
         composeTestRule.onNodeWithTag("vitals_save").performClick()
 
-        assertEquals(5.38, saved!!.bloodGlucoseMmol!!, 0.001)
+        assertEquals(VitalCategory.BODY_TEMPERATURE, savedCategory)
         assertEquals(37.0, saved!!.bodyTemperatureC!!, 0.001)
+        assertNull(saved!!.bpSystolic)
     }
 }

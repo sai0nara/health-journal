@@ -131,7 +131,8 @@ class MainActivity : ComponentActivity() {
             presetRepository = presetRepository,
             activeProfileProvider = profileRepository,
             unitSystemFlow = vitalsUnitSystemFlow,
-            eatDiaryRepository = eatDiaryRepository
+            eatDiaryRepository = eatDiaryRepository,
+            onVitalSaved = { SyncManager.enqueuePeriodicSync(this@MainActivity) }
         )
 
         // Trigger sync on start
@@ -202,6 +203,9 @@ class MainActivity : ComponentActivity() {
                             onOpenVitals = { tab ->
                                 pendingVitalTab.value = tab
                                 navigateTopLevelTab("vitals")
+                            },
+                            onSaveVital = { vitals, timestamp ->
+                                todayDashboardViewModel.logVital(vitals, timestamp)
                             },
                             onOpenWorkouts = { navController.navigate("workout") },
                             onOpenMeasurements = { navController.navigate("measurements") },

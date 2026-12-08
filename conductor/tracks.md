@@ -94,4 +94,9 @@ This file tracks all major tracks for the project. Each track has its own detail
 - [x] **Track: Eat Diary (Nutrition, Barcode Catalog & Hydration Tracking)**
   *Link: [./tracks/eat_diary_20261127/](./tracks/eat_diary_20261127/)*
 
+---
+
+- [x] **Track: Separate vital logging per category (Blood Pressure + optional Heart Rate, standalone HR, Glucose, Temperature, SpO2) with Today Quick-Log 5-vital picker and first-field cursor auto-focus**
+  *Link: [./tracks/separate_vital_logging_20261204/](./tracks/separate_vital_logging_20261204/)*
+
 

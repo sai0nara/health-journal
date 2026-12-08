@@ -22,6 +22,8 @@ import com.example.healthjournal.domain.EntryKindTag
 import com.example.healthjournal.domain.EntryVitals
 import com.example.healthjournal.domain.HashtagParser
 import com.example.healthjournal.domain.TagIdentity
+import com.example.healthjournal.domain.ValidateVitals
+import com.example.healthjournal.domain.VitalCategory
 import com.example.healthjournal.health.HealthConnectManager
 import com.example.healthjournal.media.AndroidMediaCompressionService
 import com.example.healthjournal.media.MediaCompressionService
@@ -82,6 +84,8 @@ interface IJournalViewModel {
     fun updateEntry(entry: JournalEntry, tags: Set<String>, profileId: String)
     /** Replaces the five editable vitals on [entryId] and marks the row pending sync. */
     fun updateVitals(entryId: String, vitals: EntryVitals)
+    /** Updates strictly [category]'s column(s) on [entryId] while preserving all other vitals. */
+    fun updateVitalCategory(entryId: String, category: VitalCategory, vitals: EntryVitals)
     suspend fun getEntryById(entryId: String): JournalEntry?
     fun signIn(activityContext: Context, onResolutionRequired: (android.app.PendingIntent) -> Unit)
     fun requestDriveAuth(onResolutionRequired: (android.app.PendingIntent) -> Unit)
@@ -434,33 +438,78 @@ class JournalViewModel(
     override fun updateVitals(entryId: String, vitals: EntryVitals) {
         viewModelScope.launch {
             val entry = repository.getEntryById(entryId) ?: return@launch
-            val hasUpdatedVitals = vitals.hasAny()
-            val updatedDescription = if (hasUpdatedVitals && entry.description.isBlank()) {
-                EntryKindTag.VITALS_DESCRIPTION
-            } else {
-                entry.description
-            }
-            repository.insert(
-                entry.copy(
-                    description = updatedDescription,
-                    bp_systolic = vitals.bpSystolic,
-                    bp_diastolic = vitals.bpDiastolic,
-                    heart_rate_avg = vitals.heartRate,
-                    blood_glucose_mmol = vitals.bloodGlucoseMmol,
-                    body_temperature_c = vitals.bodyTemperatureC,
-                    spo2_percent = vitals.spo2Percent,
-                    isSynced = false,
-                    syncStatus = "PENDING_SYNC",
-                    lastModified = System.currentTimeMillis()
-                )
+            persistUpdatedVitals(
+                entry = entry,
+                merged = vitals,
+                useExplicitProfileId = false,
+                pruneAutoHealthTag = false
             )
-            if (hasUpdatedVitals) {
-                repository.addTag(entry.profileId, entry.entry_id, EntryKindTag.forVitals())
-            }
+        }
+    }
 
-            if (_isUserSignedIn.value) {
-                SyncManager.enqueuePeriodicSync(getApplication())
-            }
+    override fun updateVitalCategory(entryId: String, category: VitalCategory, vitals: EntryVitals) {
+        viewModelScope.launch {
+            val entry = repository.getEntryById(entryId) ?: return@launch
+            val existingVitals = EntryVitals(
+                bpSystolic = entry.bp_systolic,
+                bpDiastolic = entry.bp_diastolic,
+                heartRate = entry.heart_rate_avg,
+                bloodGlucoseMmol = entry.blood_glucose_mmol,
+                bodyTemperatureC = entry.body_temperature_c,
+                spo2Percent = entry.spo2_percent
+            )
+            val merged = ValidateVitals.applyCategoryPatch(existingVitals, vitals, category)
+            persistUpdatedVitals(
+                entry = entry,
+                merged = merged,
+                useExplicitProfileId = true,
+                pruneAutoHealthTag = true
+            )
+        }
+    }
+
+    private suspend fun persistUpdatedVitals(
+        entry: JournalEntry,
+        merged: EntryVitals,
+        useExplicitProfileId: Boolean,
+        pruneAutoHealthTag: Boolean
+    ) {
+        val hasUpdatedVitals = merged.hasAny()
+        val updatedDescription = if (hasUpdatedVitals && entry.description.isBlank()) {
+            EntryKindTag.VITALS_DESCRIPTION
+        } else {
+            entry.description
+        }
+        val updatedEntry = entry.copy(
+            description = updatedDescription,
+            bp_systolic = merged.bpSystolic,
+            bp_diastolic = merged.bpDiastolic,
+            heart_rate_avg = merged.heartRate,
+            blood_glucose_mmol = merged.bloodGlucoseMmol,
+            body_temperature_c = merged.bodyTemperatureC,
+            spo2_percent = merged.spo2Percent,
+            isSynced = false,
+            syncStatus = "PENDING_SYNC",
+            lastModified = System.currentTimeMillis()
+        )
+        if (useExplicitProfileId) {
+            repository.insert(entry.profileId, updatedEntry)
+        } else {
+            repository.insert(updatedEntry)
+        }
+
+        if (hasUpdatedVitals) {
+            repository.addTag(entry.profileId, entry.entry_id, EntryKindTag.forVitals())
+        } else if (
+            pruneAutoHealthTag &&
+            entry.sleep_hours == null &&
+            EntryKindTag.HEALTH !in HashtagParser.extractHashtags(updatedDescription)
+        ) {
+            repository.removeTag(entry.profileId, entry.entry_id, EntryKindTag.forVitals())
+        }
+
+        if (_isUserSignedIn.value) {
+            SyncManager.enqueuePeriodicSync(getApplication())
         }
     }
 

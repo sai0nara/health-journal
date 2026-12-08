@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Health Journal v1.1</string>
+    <string name="app_name">Health Journal</string>
     <string name="google_web_client_id">711442225372-va6du3n65splt5cf8pmng4b9h8flob5l.apps.googleusercontent.com</string>
     <string name="error_invalid_date_format">Неверный формат даты</string>
     <string name="error_date_in_future">Дата не может быть в будущем</string>
@@ -434,7 +434,7 @@
     <string name="about_title">О приложении Health Journal</string>
     <string name="about_body">Современный журнал здоровья для личных записей и отслеживания показателей здоровья.</string>
     <string name="about_version_label">Версия:\u0020</string>
-    <string name="about_version_format">%1$s (сборка: %2$s)</string>
+    <string name="about_version_format">%1$s (%2$d, сборка: %3$s)</string>
     <string name="about_build_type_format">Тип сборки: %1$s</string>
 
     <!-- Permissions -->
@@ -556,6 +556,22 @@
 
     <!-- Vitals & Trends -->
     <string name="vital_log_sheet_title">Записать показатель</string>
+    <string name="vital_log_title_bp">Записать давление</string>
+    <string name="vital_log_title_hr">Записать пульс</string>
+    <string name="vital_log_title_glucose">Записать глюкозу крови</string>
+    <string name="vital_log_title_temperature">Записать температуру тела</string>
+    <string name="vital_log_title_spo2">Записать SpO2</string>
+    <string name="vital_add_title_bp">Добавить давление</string>
+    <string name="vital_add_title_hr">Добавить пульс</string>
+    <string name="vital_add_title_glucose">Добавить глюкозу крови</string>
+    <string name="vital_add_title_temperature">Добавить температуру тела</string>
+    <string name="vital_add_title_spo2">Добавить SpO2</string>
+    <string name="vital_edit_title_bp">Изменить давление</string>
+    <string name="vital_edit_title_hr">Изменить пульс</string>
+    <string name="vital_edit_title_glucose">Изменить глюкозу крови</string>
+    <string name="vital_edit_title_temperature">Изменить температуру тела</string>
+    <string name="vital_edit_title_spo2">Изменить SpO2</string>
+    <string name="vitals_cd_pick_time">Выбрать время</string>
     <string name="vitals_chart_empty">Нет записей за этот период</string>
     <string name="vitals_chart_content_description">График динамики: %1$s, точек: %2$d</string>
     <string name="vitals_chart_daily_mean">Среднесуточное (N=%1$d, диапазон: %2$s - %3$s)</string>
@@ -617,6 +633,8 @@
     <string name="today_quick_log_presets">Пресеты тренировок</string>
     <string name="today_quick_log_manage_presets">Управление пресетами</string>
     <string name="today_quick_log_vitals">Записать показатели</string>
+    <string name="quick_log_vitals_picker_title">Выберите показатель</string>
+    <string name="quick_log_vitals_back_cd">Назад к быстрой записи</string>
     <string name="today_quick_log_workout">Начать тренировку</string>
     <string name="today_quick_log_measurement">Записать замер</string>
     <string name="today_quick_log_meal">Добавить приём пищи</string>

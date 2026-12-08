@@ -22,9 +22,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -34,11 +37,12 @@ import com.example.healthjournal.data.local.JournalEntry
 import com.example.healthjournal.data.local.UnitSystem
 import com.example.healthjournal.domain.EntryVitals
 import com.example.healthjournal.domain.ValidateVitals
+import com.example.healthjournal.domain.VitalCategory
 
 /**
- * Quick-add/edit sheet for the manual vitals on one journal entry. Draft text
- * stays local until Save; every field is optional, and clearing all fields on
- * an entry that already has vitals removes them.
+ * Single-category quick-add/edit sheet for manual vitals on one journal entry.
+ * Only Blood Pressure permits optional Heart Rate alongside Systolic/Diastolic; all
+ * other categories edit one metric at a time while preserving other stored vitals.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,14 +50,40 @@ fun VitalsEntrySheet(
     entry: JournalEntry,
     unitSystem: UnitSystem,
     onDismiss: () -> Unit,
-    onSave: (EntryVitals) -> Unit
+    onSave: (VitalCategory, EntryVitals) -> Unit
 ) {
-    var input by remember(entry.entry_id, unitSystem) {
-        mutableStateOf(ValidateVitals.formatVitals(entry.toVitals(), unitSystem))
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val initialVitals = remember(entry) { entry.toVitals() }
+    var selectedCategory by rememberSaveable(entry.entry_id) {
+        mutableStateOf(ValidateVitals.firstPopulatedCategory(initialVitals))
     }
-    val errors = ValidateVitals.validate(input, unitSystem)
-    val canSave = errors.isEmpty() && (entry.hasEditableVitals() || !input.isBlank())
+    var input by rememberSaveable(entry.entry_id, unitSystem, stateSaver = VitalsInputSaver) {
+        mutableStateOf(ValidateVitals.formatVitals(initialVitals, unitSystem))
+    }
+    val errors = ValidateVitals.validateCategory(input, selectedCategory, unitSystem)
+    val hasStoredCategoryValue = ValidateVitals.hasCategoryValue(initialVitals, selectedCategory)
+    val canSave = errors.isEmpty() &&
+        (hasStoredCategoryValue || !ValidateVitals.isCategoryBlank(input, selectedCategory))
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val firstFieldFocusRequester = remember { FocusRequester() }
+    var submitted by remember { mutableStateOf(false) }
+
+    val submitIfValid: () -> Unit = {
+        if (canSave && !submitted) {
+            ValidateVitals.toCategoryEntryVitals(input, selectedCategory, unitSystem)?.let {
+                submitted = true
+                onSave(selectedCategory, it)
+            }
+        } else if (!canSave) {
+            keyboardController?.hide()
+        }
+    }
+
+    RequestFirstFieldFocusOnExpanded(
+        sheetState = sheetState,
+        selectedCategory = selectedCategory,
+        focusRequester = firstFieldFocusRequester
+    )
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
@@ -70,7 +100,7 @@ fun VitalsEntrySheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = stringResource(R.string.vitals_sheet_title),
+                    text = vitalEntrySheetTitle(selectedCategory, isEdit = hasStoredCategoryValue),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.testTag("vitals_sheet_title")
@@ -83,11 +113,19 @@ fun VitalsEntrySheet(
                 }
             }
 
-            VitalsFieldsEditor(
+            VitalsCategoryChipRow(
+                selectedCategory = selectedCategory,
+                onCategorySelected = { selectedCategory = it }
+            )
+
+            CategoryVitalsFieldsEditor(
+                category = selectedCategory,
                 input = input,
                 onInputChange = { input = it },
                 errors = errors,
-                unitSystem = unitSystem
+                unitSystem = unitSystem,
+                firstFieldFocusRequester = firstFieldFocusRequester,
+                onDone = submitIfValid
             )
 
             Row(
@@ -103,9 +141,7 @@ fun VitalsEntrySheet(
                     Text(stringResource(R.string.vitals_cancel))
                 }
                 Button(
-                    onClick = {
-                        ValidateVitals.toEntryVitals(input, unitSystem)?.let(onSave)
-                    },
+                    onClick = submitIfValid,
                     enabled = canSave,
                     modifier = Modifier
                         .weight(1f)

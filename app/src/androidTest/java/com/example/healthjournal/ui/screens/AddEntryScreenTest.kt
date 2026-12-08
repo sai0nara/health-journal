@@ -338,7 +338,8 @@ class AddEntryScreenTest {
             composeTestRule.waitForIdle()
         }
 
-        step("Verify every manual vitals field is rendered") {
+        step("Verify every manual vitals field is rendered without stealing focus on open") {
+            composeTestRule.onNodeWithTag("vitals_field_systolic").assertIsNotFocused()
             listOf(
                 "vitals_field_systolic",
                 "vitals_field_diastolic",
