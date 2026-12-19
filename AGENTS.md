@@ -34,6 +34,7 @@ export JAVA_HOME=/opt/homebrew/opt/openjdk@25/libexec/openjdk.jdk/Contents/Home
 - Build: `./gradlew build`
 - Install debug build on a device/emulator: `./gradlew installDebug`
 - JVM unit tests: `./gradlew :app:testDebugUnitTest`
+- JVM unit-test coverage (JaCoCo XML + HTML): `./gradlew :app:testDebugUnitTest :app:jacocoDebugUnitTestReport`
 - Instrumented tests (require a connected device/emulator): `./gradlew connectedAndroidTest`
 - Always shut the emulator down after tests: `adb emu kill`.
 - `wiki/lint.py` and related scripts use stock `python3` + `git`; no test framework.

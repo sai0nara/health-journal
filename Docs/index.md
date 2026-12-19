@@ -7,7 +7,7 @@
 > Cross-references between documents use backticked paths, not wikilinks,
 > because the same feature slug exists in three directories.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-19
 
 ## Features
 
@@ -17,6 +17,9 @@ Last updated: 2026-12-07
 - `Docs/prd/github-ci-pipeline.md` — PRD
 - `Docs/psd/github-ci-pipeline.md` — PSD
 - `Docs/tests/github-ci-pipeline.md` — tests
+- `Docs/prd/sonar-snyk-ci.md` — PRD
+- `Docs/psd/sonar-snyk-ci.md` — PSD
+- `Docs/tests/sonar-snyk-ci.md` — tests
 - `Docs/prd/eat-diary.md` — PRD
 - `Docs/psd/eat-diary.md` — PSD
 - `Docs/tests/eat-diary.md` — tests

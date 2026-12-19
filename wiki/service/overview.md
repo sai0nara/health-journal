@@ -2,7 +2,7 @@
 
 > What the health-journal app is, how it is laid out, and how a user-facing action flows through the MVVM layers.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-19
 
 ## What this app is
 
@@ -12,7 +12,7 @@ follows MVVM with a repository layer. The module at `app/:app` (see the module b
 file) contains everything; there are no separate sub-projects. App Semantic Versioning
 (`versionName` / `versionCode`) is driven solely by `version.properties`. Builds and JVM unit
 tests run on a JDK 25 Gradle toolchain (targeting JVM 21 bytecode for Android D8/Kotlin
-compatibility), gated on GitHub Actions by `.github/workflows/ci.yml`.
+compatibility), gated on GitHub Actions by `.github/workflows/ci.yml` (docs lint, Android Lint, JVM unit tests with JaCoCo coverage, SonarCloud static analysis, Snyk dependency SCA, and `dist` APK assembly).
 
 Source of the module build: `app/build.gradle.kts`.
 
@@ -48,4 +48,5 @@ A user-facing action follows MVVM top-to-bottom:
 
 - `version.properties` — single source of truth for app SemVer (`VERSION_MAJOR`, `VERSION_MINOR`, `VERSION_PATCH`) consumed by `app/build.gradle.kts`.
 - `app/build.gradle.kts` — single-module build, JDK 25 toolchain, SDK levels, runner, dependencies.
-- `.github/workflows/ci.yml` — automated CI pipeline running docs lint, Android Lint, JVM unit tests, and `dist` APK assembly.
+- `build.gradle.kts` — root plugin declarations and SonarCloud scanner configuration.
+- `.github/workflows/ci.yml` — automated CI pipeline running docs lint, Android Lint, JVM unit tests, JaCoCo coverage, SonarCloud, Snyk SCA, and `dist` APK assembly.

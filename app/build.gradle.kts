@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
     id("com.google.devtools.ksp")
+    id("jacoco")
 }
 
 import java.text.SimpleDateFormat
@@ -105,6 +106,11 @@ android {
         compose = true
         buildConfig = true
     }
+    lint {
+        xmlReport = true
+        htmlReport = true
+        abortOnError = true
+    }
     packaging {
         jniLibs {
             useLegacyPackaging = false
@@ -139,10 +145,73 @@ androidComponents {
     }
 }
 
+jacoco {
+    toolVersion = "0.8.14"
+}
+
 tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     systemProperty("healthjournal.includeTimestamp", includeBuildTimestamp.toString())
     systemProperty("healthjournal.versionPropertiesPath", versionPropertiesFile.absolutePath)
     systemProperty("healthjournal.projectRootDir", rootProject.projectDir.absolutePath)
+    extensions.configure(org.gradle.testing.jacoco.plugins.JacocoTaskExtension::class.java) {
+        isIncludeNoLocationClasses = true
+        excludes = listOf("jdk.internal.*")
+    }
+}
+
+val jacocoExclusions = listOf(
+    "**/R.class",
+    "**/R$*.class",
+    "**/BuildConfig.*",
+    "**/Manifest*.*",
+    "**/*_Impl*.*",
+    "**/ComposableSingletons$*.*",
+    "com/example/healthjournal/MainActivity*",
+    "com/example/healthjournal/HealthJournalApplication*",
+    "com/example/healthjournal/PermissionsRationaleActivity*",
+    "com/example/healthjournal/ui/screens/**",
+    "com/example/healthjournal/ui/components/**",
+    "com/example/healthjournal/ui/theme/**",
+    "com/example/healthjournal/ui/format/**",
+    "com/example/healthjournal/health/HealthConnectManager*",
+    "com/example/healthjournal/health/HealthConnectWorkoutDataSource*",
+    "com/example/healthjournal/media/MlKitBarcodeAnalyzer*",
+)
+
+tasks.register<org.gradle.testing.jacoco.tasks.JacocoReport>("jacocoDebugUnitTestReport") {
+    group = "verification"
+    description = "Generates JaCoCo XML and HTML coverage reports for debug JVM unit tests."
+    dependsOn("testDebugUnitTest")
+    reports {
+        xml.required.set(true)
+        xml.outputLocation.set(
+            layout.buildDirectory.file("reports/jacoco/jacocoDebugUnitTestReport/jacocoDebugUnitTestReport.xml")
+        )
+        html.required.set(true)
+        html.outputLocation.set(
+            layout.buildDirectory.dir("reports/jacoco/jacocoDebugUnitTestReport/html")
+        )
+    }
+    val kotlinClasses = fileTree(
+        layout.buildDirectory.dir("intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes")
+    ) {
+        exclude(jacocoExclusions)
+    }
+    val javaClasses = fileTree(
+        layout.buildDirectory.dir("intermediates/javac/debug/compileDebugJavaWithJavac/classes")
+    ) {
+        exclude(jacocoExclusions)
+    }
+    classDirectories.setFrom(files(kotlinClasses, javaClasses))
+    sourceDirectories.setFrom(files("$projectDir/src/main/java"))
+    executionData.setFrom(
+        fileTree(layout.buildDirectory) {
+            include(
+                "jacoco/testDebugUnitTest.exec",
+                "outputs/unit_test_code_coverage/debugUnitTest/testDebugUnitTest.exec"
+            )
+        }
+    )
 }
 
 ksp {
