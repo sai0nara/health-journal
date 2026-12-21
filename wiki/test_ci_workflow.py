@@ -518,6 +518,15 @@ def test_snyk_and_orchestration_contracts():
     # Pinned Snyk binary & sha256 verification before execution (TC-080)
     check(f"android-check pins Snyk CLI URL {SNYK_CLI_URL}", SNYK_CLI_URL in android_job)
     check(
+        "android-check enforces HTTPS/TLS 1.2 on Snyk CLI curl download (S6506)",
+        bool(
+            re.search(
+                rf"curl\s+--proto\s+'=https'\s+--tlsv1\.2\s+[^\n]*{re.escape(SNYK_CLI_URL)}",
+                android_job,
+            )
+        ),
+    )
+    check(
         "android-check verifies snyk-linux sha256 before chmod/execution (TC-080)",
         bool(
             re.search(

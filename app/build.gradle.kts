@@ -267,7 +267,7 @@ dependencies {
     // Google Drive REST API
     implementation("com.google.api-client:google-api-client-android:2.6.0")
     implementation("com.google.apis:google-api-services-drive:v3-rev20240521-2.0.0")
-    implementation("com.google.auth:google-auth-library-oauth2-http:1.23.0")
+    implementation("com.google.auth:google-auth-library-oauth2-http:1.58.0")
 
     // WorkManager for sync
     implementation("androidx.work:work-runtime-ktx:$work_version")
@@ -306,7 +306,7 @@ dependencies {
     implementation("com.itextpdf:itext7-core:7.2.5")
 
     // Zip AES-256 encryption for full backups
-    implementation("net.lingala.zip4j:zip4j:2.11.5")
+    implementation("net.lingala.zip4j:zip4j:2.12.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("io.mockk:mockk:1.13.9")

@@ -165,7 +165,7 @@ jobs:
           SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
         run: |
           mkdir -p app/build/reports/snyk
-          curl -fsSL https://downloads.snyk.io/cli/v1.1309.1/snyk-linux -o /tmp/snyk-linux
+          curl --proto '=https' --tlsv1.2 -fsSL https://downloads.snyk.io/cli/v1.1309.1/snyk-linux -o /tmp/snyk-linux
           echo "728976a87371c5c631bd51a2d6f7d8dfcdcb59033cb020894c2ea85acb498d15  /tmp/snyk-linux" | sha256sum -c -
           chmod +x /tmp/snyk-linux
           set +e
