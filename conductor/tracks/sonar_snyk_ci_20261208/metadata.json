@@ -1,0 +1,8 @@
+{
+  "track_id": "sonar_snyk_ci_20261208",
+  "type": "feature",
+  "status": "in_progress",
+  "created_at": "2026-12-08T17:26:51Z",
+  "updated_at": "2026-12-08T17:40:00Z",
+  "description": "Integrate SonarCloud and Snyk into the CI pipeline (implements Docs/prd/sonar-snyk-ci.md)"
+}

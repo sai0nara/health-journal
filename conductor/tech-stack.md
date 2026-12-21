@@ -23,9 +23,11 @@
 
 ## Testing & Quality
 - **Unit Testing:** JUnit 4, MockK - For robust business logic and ViewModel testing.
+- **Coverage (added 2026-12-08):** Gradle `jacoco` (`0.8.14`) via `:app:jacocoDebugUnitTestReport` generating XML/HTML reports on JDK 25 (`>= 80.0%` New Code coverage gate).
 - **UI Testing:** Jetpack Compose Testing - For verifying UI behavior.
 - **Reporting:** [Allure](https://allurereport.org/) - Comprehensive test reporting tool.
 
 ## Build & CI
 - **Build Toolchain (added 2026-12-02):** JDK 25 (`java.toolchain = 25` with Android/Kotlin `JVM_21` bytecode target) on Gradle 9.6.
 - **Continuous Integration (added 2026-12-02):** GitHub Actions on `ubuntu-latest` (`gradle/actions/setup-gradle@v4`, `gradle/actions/wrapper-validation@v4`, `actions/setup-java@v4` Temurin JDK 25, `dorny/paths-filter@v3`).
+- **Static Analysis & SCA Gates (added 2026-12-08):** SonarCloud via `org.sonarqube` (`7.6.0.18749`) with Android Lint + JaCoCo XML ingestion (`SonarCloud Code Analysis` GitHub App Check Run) and checksum-pinned Snyk Open Source CLI (`v1.1309.1`) scanning `distRuntimeClasspath` (`main`-only `snyk monitor`).

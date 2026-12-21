@@ -99,4 +99,8 @@ This file tracks all major tracks for the project. Each track has its own detail
 - [x] **Track: Separate vital logging per category (Blood Pressure + optional Heart Rate, standalone HR, Glucose, Temperature, SpO2) with Today Quick-Log 5-vital picker and first-field cursor auto-focus**
   *Link: [./tracks/separate_vital_logging_20261204/](./tracks/separate_vital_logging_20261204/)*
 
+---
+
+- [~] **Track: Integrate SonarCloud and Snyk into the CI pipeline (implements Docs/prd/sonar-snyk-ci.md)**
+  *Link: [./tracks/sonar_snyk_ci_20261208/](./tracks/sonar_snyk_ci_20261208/)*
 
