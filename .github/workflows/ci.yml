@@ -150,7 +150,8 @@ jobs:
           fi
           if [ "${GRADLE_RC}" -ne 0 ] && [ "${RUN_SONAR}" = "true" ] \
             && grep -q "Task :sonar FAILED" "${GRADLE_LOG}" \
-            && ! grep -qE "Task :app:(lintDebug|testDebugUnitTest|jacocoDebugUnitTestReport|assembleDist) FAILED" "${GRADLE_LOG}"; then
+            && ! grep -qE "Task :app:(lintDebug|testDebugUnitTest|jacocoDebugUnitTestReport|assembleDist) FAILED" "${GRADLE_LOG}" \
+            && grep -qiE "(429|50[0234]|Too Many Requests|timed out|timeout|connection reset|UnknownHostException|ConnectException|SocketException|IOException|Fail to request|Failed to query|temporarily unavailable)" "${GRADLE_LOG}"; then
             echo "::warning::Transient :sonar failure detected; retrying once after 15s backoff..."
             sleep 15
             "${GITHUB_WORKSPACE:-$PWD}/gradlew" :sonar --stacktrace

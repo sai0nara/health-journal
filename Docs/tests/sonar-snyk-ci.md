@@ -2,7 +2,7 @@
 
 > Maps `Docs/prd/sonar-snyk-ci.md` acceptance criteria (`AC-1`–`AC-8`), `Docs/psd/sonar-snyk-ci.md` failure modes, and `qa-artifacts/2026-12-08-sonar-snyk-ci/test-suite.md` (`85` cases, `50` `P0`) to automated Python/Gradle checks and GitHub rollout verification.
 
-Last updated: 2026-12-19
+Last updated: 2026-12-21
 
 ## Automated coverage
 

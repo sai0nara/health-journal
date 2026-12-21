@@ -2,7 +2,7 @@
 
 > Technical design of JDK 25 JaCoCo coverage reporting, Android Lint XML ingestion, SonarScanner for Gradle (`org.sonarqube`), checksum-verified Snyk Open Source SCA scanning, and `.snyk` expiry contract enforcement inside `.github/workflows/ci.yml`.
 
-Last updated: 2026-12-19
+Last updated: 2026-12-21
 
 ## Overview
 
@@ -18,7 +18,7 @@ The pipeline spans four coordinated enforcement layers:
    - Applies core Gradle `jacoco` (`toolVersion = "0.8.14"`), configures `JacocoTaskExtension` (`isIncludeNoLocationClasses = true`, `excludes = listOf("jdk.internal.*")`) for JDK 25 + MockK runtime compatibility, and registers `:app:jacocoDebugUnitTestReport` (`JacocoReport`).
    - Targets AGP `9.4.0` built-in Kotlin and Java class directories (`intermediates/built_in_kotlinc/debug/compileDebugKotlin/classes` and `intermediates/javac/debug/compileDebugJavaWithJavac/classes`) filtered by the closed 16-pattern exclusion list (`FR-2`), while setting `android.lint { xmlReport = true; htmlReport = true; abortOnError = true }`.
 2. **SonarScanner for Gradle (`build.gradle.kts`):**
-   - Applies `org.sonarqube` `7.6.0.18749` configured with `sonar.host.url = "https://sonarcloud.io"`, `sonar.organization = "sai0nara"`, `sonar.projectKey = "sai0nara_health-journal"`, JaCoCo XML and Android Lint XML report paths, all 16 `sonar.coverage.exclusions` globs, and `sonar.qualitygate.wait = "false"`.
+   - Applies `org.sonarqube` `7.6.0.18749` configured with `sonar.host.url = "https://sonarcloud.io"`, `sonar.organization = "sai0nara"`, `sonar.projectKey = "sai0nara_health-journal"`, `${projectDir}/app/build/reports/...` JaCoCo XML and Android Lint XML report paths, all 16 `sonar.coverage.exclusions` globs (`**/`-prefixed for `com/example/healthjournal/...`), and `sonar.qualitygate.wait = "false"`. Root `sonar.sources`/`sonar.tests` are intentionally omitted so `:app:sonarResolver` auto-discovers `:app`'s Android source and test sets without double-indexing.
    - Orders `:sonar` via `mustRunAfter(":app:lintDebug", ":app:testDebugUnitTest", ":app:jacocoDebugUnitTestReport")`. Blocking merge enforcement is handled externally by the `SonarCloud Code Analysis` GitHub App Check Run (`< 5s` webhook update on Security Hotspot review).
 3. **Snyk Open Source & `.snyk` Policy Contract (`.github/workflows/ci.yml` + `wiki/test_ci_workflow.py`):**
    - Downloads pinned `snyk-linux` (`v1.1309.1`), verifies its `sha256sum` before `chmod +x` or execution, runs `snyk test --sub-project=app --configuration-matching='^distRuntimeClasspath$' --severity-threshold=high --json-file-output=app/build/reports/snyk/snyk-dist.json`, and runs `snyk monitor` strictly when `success() && github.ref == 'refs/heads/main'`.

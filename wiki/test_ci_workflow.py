@@ -287,13 +287,11 @@ def test_sonar_config():
         ("sonar.host.url", "https://sonarcloud.io"),
         ("sonar.organization", "sai0nara"),
         ("sonar.projectKey", "sai0nara_health-journal"),
-        ("sonar.sources", "app/src/main/java,app/src/main/res"),
-        ("sonar.tests", "app/src/test/java"),
         (
             "sonar.coverage.jacoco.xmlReportPaths",
-            "app/build/reports/jacoco/jacocoDebugUnitTestReport/jacocoDebugUnitTestReport.xml",
+            "${projectDir}/app/build/reports/jacoco/jacocoDebugUnitTestReport/jacocoDebugUnitTestReport.xml",
         ),
-        ("sonar.androidLint.reportPaths", "app/build/reports/lint-results-debug.xml"),
+        ("sonar.androidLint.reportPaths", "${projectDir}/app/build/reports/lint-results-debug.xml"),
         ("sonar.qualitygate.wait", "false"),
     ):
         check(
@@ -307,9 +305,25 @@ def test_sonar_config():
             ),
         )
     check(
+        "build.gradle.kts does not set root sonar.sources (avoids :app:sonarResolver double-indexing)",
+        not re.search(r'property\(\s*"sonar\.sources"\s*,', root_gradle),
+    )
+    check(
+        "build.gradle.kts does not set root sonar.tests (avoids :app:sonarResolver double-indexing)",
+        not re.search(r'property\(\s*"sonar\.tests"\s*,', root_gradle),
+    )
+    check(
         "build.gradle.kts configures sonar.coverage.exclusions with all 16 patterns",
         bool(re.search(r'property\(\s*"sonar\.coverage\.exclusions"', root_gradle))
         and all((p in root_gradle or p.replace("$", r"\$") in root_gradle) for p in JACOCO_EXCLUSIONS),
+    )
+    check(
+        "build.gradle.kts prefixes com/example coverage exclusions with **/",
+        all(
+            f'"**/{p}"' in root_gradle
+            for p in JACOCO_EXCLUSIONS
+            if p.startswith("com/example/")
+        ),
     )
     check(
         "build.gradle.kts orders :sonar mustRunAfter lintDebug, testDebugUnitTest, jacocoDebugUnitTestReport",

@@ -2,7 +2,7 @@
 
 > Enforce automated static code quality, JVM unit-test coverage (`>= 80.0%` on New Code), Android Lint ingestion, and dependency vulnerability (SCA) gates on every code pull request and `main` push via SonarCloud and Snyk Open Source within Free-Plan and GitHub Actions budgets.
 
-Last updated: 2026-12-19
+Last updated: 2026-12-21
 
 > **Status: IMPLEMENTED (Pending Runbook & PR Rollout).** This PRD records the groomed product, CI, and security requirements (`G1`–`G9`, `V1`–`V10` resolved). JaCoCo coverage, `org.sonarqube`, Snyk CLI gating, and `wiki/test_ci_workflow.py` contract checks are implemented alongside `Docs/psd/sonar-snyk-ci.md` and `Docs/tests/sonar-snyk-ci.md`; external SonarCloud/Snyk account setup and PR rollout follow `conductor/tracks/sonar_snyk_ci_20261208/runbook.md`.
 
@@ -106,7 +106,7 @@ All Definition-of-Ready gaps and imprecise terms audited prior to technical desi
 - **FR-5 (SonarScanner for Gradle Configuration):** Root `build.gradle.kts` applies `id("org.sonarqube") version "7.6.0.18749"` (`V5`) configured with:
   - `sonar.host.url = "https://sonarcloud.io"`,
   - `sonar.organization = "sai0nara"` and `sonar.projectKey = "sai0nara_health-journal"` (`G1`),
-  - `sonar.sources` pointing to `app/src/main/java` and `app/src/main/res`, `sonar.tests` pointing to `app/src/test/java`,
+  - `:app:sonarResolver` auto-discovering `:app`'s Android source and test sets (`app/src/main/java`, `app/src/main/res`, `app/src/test/java`) without duplicating `sonar.sources`/`sonar.tests` on the root project,
   - `sonar.coverage.jacoco.xmlReportPaths` pointing to `app/build/reports/jacoco/jacocoDebugUnitTestReport/jacocoDebugUnitTestReport.xml`,
   - `sonar.androidLint.reportPaths` pointing to `app/build/reports/lint-results-debug.xml`, and
   - `sonar.qualitygate.wait = "false"` (`G4`), with `:sonar` ordered via `mustRunAfter` after `:app:lintDebug`, `:app:testDebugUnitTest`, and `:app:jacocoDebugUnitTestReport` (`G6`).

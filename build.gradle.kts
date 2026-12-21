@@ -11,13 +11,12 @@ sonar {
         property("sonar.host.url", "https://sonarcloud.io")
         property("sonar.organization", "sai0nara")
         property("sonar.projectKey", "sai0nara_health-journal")
-        property("sonar.sources", "app/src/main/java,app/src/main/res")
-        property("sonar.tests", "app/src/test/java")
+        // :app:sonarResolver auto-discovers :app Android source/test sets; do not set root sonar.sources/sonar.tests or files get indexed twice.
         property(
             "sonar.coverage.jacoco.xmlReportPaths",
-            "app/build/reports/jacoco/jacocoDebugUnitTestReport/jacocoDebugUnitTestReport.xml"
+            "${projectDir}/app/build/reports/jacoco/jacocoDebugUnitTestReport/jacocoDebugUnitTestReport.xml"
         )
-        property("sonar.androidLint.reportPaths", "app/build/reports/lint-results-debug.xml")
+        property("sonar.androidLint.reportPaths", "${projectDir}/app/build/reports/lint-results-debug.xml")
         property("sonar.qualitygate.wait", "false")
         property(
             "sonar.coverage.exclusions",
@@ -28,16 +27,16 @@ sonar {
                 "**/Manifest*.*",
                 "**/*_Impl*.*",
                 "**/ComposableSingletons\$*.*",
-                "com/example/healthjournal/MainActivity*",
-                "com/example/healthjournal/HealthJournalApplication*",
-                "com/example/healthjournal/PermissionsRationaleActivity*",
-                "com/example/healthjournal/ui/screens/**",
-                "com/example/healthjournal/ui/components/**",
-                "com/example/healthjournal/ui/theme/**",
-                "com/example/healthjournal/ui/format/**",
-                "com/example/healthjournal/health/HealthConnectManager*",
-                "com/example/healthjournal/health/HealthConnectWorkoutDataSource*",
-                "com/example/healthjournal/media/MlKitBarcodeAnalyzer*",
+                "**/com/example/healthjournal/MainActivity*",
+                "**/com/example/healthjournal/HealthJournalApplication*",
+                "**/com/example/healthjournal/PermissionsRationaleActivity*",
+                "**/com/example/healthjournal/ui/screens/**",
+                "**/com/example/healthjournal/ui/components/**",
+                "**/com/example/healthjournal/ui/theme/**",
+                "**/com/example/healthjournal/ui/format/**",
+                "**/com/example/healthjournal/health/HealthConnectManager*",
+                "**/com/example/healthjournal/health/HealthConnectWorkoutDataSource*",
+                "**/com/example/healthjournal/media/MlKitBarcodeAnalyzer*",
             ).joinToString(",")
         )
     }
