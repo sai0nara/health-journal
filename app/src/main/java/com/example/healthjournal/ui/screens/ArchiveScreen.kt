@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -28,9 +29,12 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.healthjournal.R
 import com.example.healthjournal.data.local.UnitSettings
+import com.example.healthjournal.domain.BackToTopPolicy
+import com.example.healthjournal.ui.components.BackToTopFab
 import com.example.healthjournal.ui.components.JournalEntryItem
 import com.example.healthjournal.ui.components.SharedSearchBar
 import com.example.healthjournal.ui.components.TagSelectionRow
+import com.example.healthjournal.ui.components.rememberBackToTopState
 import com.example.healthjournal.viewmodel.IJournalViewModel
 import kotlinx.coroutines.launch
 
@@ -45,8 +49,22 @@ fun ArchiveScreen(
     onSwitchProfile: (String) -> Unit = {}
 ) {
     val archivedEntries by viewModel.reactiveArchivedEntries.collectAsState()
+    val activeProfileId by viewModel.activeProfileId.collectAsState()
     val searchQuery by viewModel.archiveSearchQuery.collectAsState()
     val selectedTags by viewModel.selectedTags.collectAsState()
+    val listState = rememberLazyListState()
+    val archiveContextKey = remember(activeProfileId, searchQuery, selectedTags) {
+        BackToTopPolicy.archiveContextKey(
+            activeProfileId = activeProfileId,
+            archiveSearchQuery = searchQuery,
+            selectedTags = selectedTags
+        )
+    }
+    val backToTopState = rememberBackToTopState(
+        listState = listState,
+        listIsNotEmpty = archivedEntries.isNotEmpty(),
+        contextKey = archiveContextKey
+    )
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var isSelectionMode by remember { mutableStateOf(false) }
     var expandedImageUri by remember { mutableStateOf<String?>(null) }
@@ -151,6 +169,13 @@ fun ArchiveScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        floatingActionButton = {
+            BackToTopFab(
+                visible = backToTopState.isVisible,
+                onClick = backToTopState.onScrollToTopClick,
+                rawAnimatorDurationScale = backToTopState.rawAnimatorScale
+            )
+        },
         topBar = {
             TopAppBar(
                 title = { 
@@ -240,6 +265,7 @@ fun ArchiveScreen(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxSize()
                         .testTag("archive_list"),

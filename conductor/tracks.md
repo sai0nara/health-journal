@@ -104,3 +104,8 @@ This file tracks all major tracks for the project. Each track has its own detail
 - [~] **Track: Integrate SonarCloud and Snyk into the CI pipeline (implements Docs/prd/sonar-snyk-ci.md)**
   *Link: [./tracks/sonar_snyk_ci_20261208/](./tracks/sonar_snyk_ci_20261208/)*
 
+---
+
+- [x] **Track: Add 'Back to top' button across scrollable history lists (implements Docs/prd/history-back-to-top.md)**
+  *Link: [./tracks/history_back_to_top_20261222/](./tracks/history_back_to_top_20261222/)*
+

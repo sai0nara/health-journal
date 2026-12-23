@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -60,8 +61,12 @@ import com.example.healthjournal.R
 import com.example.healthjournal.data.local.JournalEntry
 import com.example.healthjournal.data.local.UnitConverter
 import com.example.healthjournal.data.local.UnitSystem
+import com.example.healthjournal.domain.BackToTopPolicy
+import com.example.healthjournal.ui.components.BACK_TO_TOP_FAB_VISUAL_GAP
+import com.example.healthjournal.ui.components.BackToTopFab
 import com.example.healthjournal.ui.components.VitalLogSheet
 import com.example.healthjournal.ui.components.VitalsTrendChart
+import com.example.healthjournal.ui.components.rememberBackToTopState
 import com.example.healthjournal.viewmodel.VitalMetricTab
 import com.example.healthjournal.viewmodel.VitalSummaryStats
 import com.example.healthjournal.viewmodel.VitalsTimeWindow
@@ -97,6 +102,20 @@ fun VitalsScreen(
     val context = LocalContext.current
     val dateFormat = remember { SimpleDateFormat("d MMM yyyy, HH:mm", Locale.getDefault()) }
 
+    val listState = rememberLazyListState()
+    val vitalsContextKey = remember(state.activeProfileId, state.selectedMetric, state.selectedWindow) {
+        BackToTopPolicy.vitalsContextKey(
+            activeProfileId = state.activeProfileId,
+            metricName = state.selectedMetric.name,
+            windowName = state.selectedWindow.name
+        )
+    }
+    val backToTopState = rememberBackToTopState(
+        listState = listState,
+        listIsNotEmpty = !state.isEmpty && state.historyEntries.isNotEmpty(),
+        contextKey = vitalsContextKey
+    )
+
     var showLogSheet by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -116,14 +135,24 @@ fun VitalsScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = { showLogSheet = true },
-                modifier = Modifier.testTag("vitals_fab_log")
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(BACK_TO_TOP_FAB_VISUAL_GAP)
             ) {
-                Icon(
-                    Icons.Default.Add,
-                    contentDescription = stringResource(R.string.vitals_fab_log)
+                BackToTopFab(
+                    visible = backToTopState.isVisible,
+                    onClick = backToTopState.onScrollToTopClick,
+                    rawAnimatorDurationScale = backToTopState.rawAnimatorScale
                 )
+                FloatingActionButton(
+                    onClick = { showLogSheet = true },
+                    modifier = Modifier.testTag("vitals_fab_log")
+                ) {
+                    Icon(
+                        Icons.Default.Add,
+                        contentDescription = stringResource(R.string.vitals_fab_log)
+                    )
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -244,10 +273,12 @@ fun VitalsScreen(
                 )
 
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .padding(horizontal = 16.dp),
+                        .padding(horizontal = 16.dp)
+                        .testTag("vitals_history_list"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(state.historyEntries, key = { it.entry_id }) { entry ->

@@ -4,7 +4,7 @@
 > calf, bicep) with per-parameter trend charts, goals, and deletion undo, synced
 > to the cloud like the rest of the health data.
 
-Last updated: 2026-10-16
+Last updated: 2026-12-22
 
 ## Overview
 
@@ -139,6 +139,7 @@ only locale-sensitive rendering (`EEE, d MMM yyyy` in the device locale).
 
 - `Docs/prd/unit-conversion.md` — display-unit conversion across surfaces.
 - `Docs/prd/drive-sync.md` — sync of measurements/goals.
+- `Docs/prd/history-back-to-top.md` — "Back to top" floating action stacked above the add-measurement FAB when the measurements list is scrolled.
 - [[data-layer]] — the measurement/goal entities and DAO.
 - [[ui-layer]] — the measurements screen and sheets.
 

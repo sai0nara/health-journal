@@ -163,6 +163,7 @@
     <string name="history_cd_add_entry">Add Entry</string>
     <string name="history_cd_expanded_image">Expanded Image</string>
     <string name="history_cd_archive">Archive</string>
+    <string name="history_cd_back_to_top">Back to top</string>
 
     <!-- Workout -->
     <string name="action_back_label">Back</string>
