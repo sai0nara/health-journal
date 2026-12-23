@@ -7,7 +7,7 @@
 > Cross-references between documents use backticked paths, not wikilinks,
 > because the same feature slug exists in three directories.
 
-Last updated: 2026-12-19
+Last updated: 2026-12-22
 
 ## Features
 
@@ -31,6 +31,9 @@ Last updated: 2026-12-19
 - `Docs/psd/calendar-history.md` — PSD
 - `Docs/tests/calendar-history.md` — tests
 - `Docs/prd/ai-insights.md` — planned
+- `Docs/prd/history-back-to-top.md` — PRD
+- `Docs/psd/history-back-to-top.md` — PSD
+- `Docs/tests/history-back-to-top.md` — tests
 - `Docs/prd/vitals-trends.md` — PRD
 - `Docs/psd/vitals-trends.md` — PSD
 - `Docs/tests/vitals-trends.md` — tests

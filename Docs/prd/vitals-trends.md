@@ -2,7 +2,7 @@
 
 > Dedicated vitals hub to monitor blood pressure, blood glucose, heart rate, body temperature, and oxygen saturation with interactive trend charts, time-range statistics, and clinical reference bands.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-22
 
 ## Overview
 
@@ -142,6 +142,7 @@ All grooming findings from the Definition-of-Ready review are recorded here with
 - `Docs/prd/profiles-for-siblings.md` — profile-scoping requirements.
 - `Docs/prd/main-page-tiles.md` — main screen tile dashboard.
 - `Docs/prd/drive-sync.md` — cloud synchronization of entries.
+- `Docs/prd/history-back-to-top.md` — "Back to top" floating action stacked above `vitals_fab_log` when the readings history list is scrolled.
 
 ## Sources
 

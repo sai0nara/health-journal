@@ -2,7 +2,7 @@
 
 > Single-source-of-truth Semantic Versioning and monotonic Android `versionCode` derivation across Gradle builds, launcher naming, the About dialog, distribution APKs, HTTP user-agent headers, and CI change detection.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-23
 
 ## Overview
 
@@ -37,7 +37,7 @@ This feature centralizes SemVer components (`VERSION_MAJOR`, `VERSION_MINOR`, `V
 - **FR-2 (Configuration-Time & Domain Validation):** Both `app/build.gradle.kts` and `AppVersion` in `app/src/main/java/com/example/healthjournal/domain/AppVersion.kt` enforce `VERSION_MAJOR in 0..214747`, `VERSION_MINOR in 0..99`, `VERSION_PATCH in 0..99`, and `versionCode > 0`, failing fast if `version.properties` is missing, malformed, or out of range.
 - **FR-3 (Clean Launcher & App Bar Name):** `app_name` in `app/src/main/res/values/strings.xml` and `app/src/main/res/values-ru/strings.xml` is strictly `Health Journal` with no hardcoded version suffix.
 - **FR-4 (Full Metadata in About & Network Client):** `AboutAppDialog` renders `BuildConfig.VERSION_NAME`, `BuildConfig.VERSION_CODE`, `BuildConfig.BUILD_TIMESTAMP`, and `BuildConfig.BUILD_TYPE`; `OpenFoodFactsClient` forwards `BuildConfig.VERSION_NAME` in its HTTP `User-Agent`.
-- **FR-5 (UTC Timestamp Gating & Clean `dist` APK Naming):** `BuildConfig.BUILD_TIMESTAMP` defaults to `"dev"` unless `-PincludeTimestamp=true` is passed (which formats current UTC time as `yyyyMMdd-HHmm`). Output APKs are named `app-<variant>-v<version>-<timestamp>.apk` when `-PincludeTimestamp=true` is set, `app-dist-v<version>.apk` for un-timestamped `dist` builds, and `app-<variant>-v<version>-dev.apk` for other un-timestamped variants.
+- **FR-5 (UTC Timestamp Gating & Compact APK Naming):** `BuildConfig.BUILD_TIMESTAMP` defaults to `"dev"` unless `-PincludeTimestamp=true` is passed (which emits the current UTC `yyyyMMdd-HHmm` stamp) so compilation and R8 task caches remain warm. Output APKs (`debug`, `dist`, `release`) always follow `app-<variant>-v<apkVersion>-<UTC yyyyMMdd-HHmm>.apk`, where `<apkVersion>` omits `.0` when `VERSION_PATCH == 0` (e.g., `app-debug-v1.2-yyyyMMdd-HHmm.apk` and `app-dist-v1.2-yyyyMMdd-HHmm.apk`).
 - **FR-6 (CI Change Detection):** `.github/workflows/ci.yml` includes `version.properties` in the `changes` job path filter so PRs that bump the app version always run the `android-check` job.
 
 ## Non-functional requirements
@@ -51,7 +51,7 @@ This feature centralizes SemVer components (`VERSION_MAJOR`, `VERSION_MINOR`, `V
 - **AC-2:** Missing or invalid (`< 0`, minor/patch `>= 100`, major exceeding upper bound, or `0.0.0`) components fail Gradle configuration and fail `AppVersion.computeVersionCode` validation.
 - **AC-3:** `app_name` in both EN and RU resource files equals `Health Journal` (no version suffix).
 - **AC-4:** `AboutAppDialog` renders `BuildConfig.VERSION_NAME`, `BuildConfig.VERSION_CODE`, `BuildConfig.BUILD_TIMESTAMP`, and `BuildConfig.BUILD_TYPE`.
-- **AC-5:** Running `./gradlew :app:assembleDist` without `-PincludeTimestamp=true` produces `app-dist-v<version>.apk` with `BuildConfig.BUILD_TIMESTAMP == "dev"`; passing `-PincludeTimestamp=true` produces `app-dist-v<version>-<UTC yyyyMMdd-HHmm>.apk`.
+- **AC-5:** Running `./gradlew :app:assembleDebug` or `./gradlew :app:assembleDist` without `-PincludeTimestamp=true` keeps `BuildConfig.BUILD_TIMESTAMP == "dev"` and produces `app-debug-v<apkVersion>-<UTC yyyyMMdd-HHmm>.apk` / `app-dist-v<apkVersion>-<UTC yyyyMMdd-HHmm>.apk` (e.g. `app-debug-v1.2-yyyyMMdd-HHmm.apk`, `app-dist-v1.2-yyyyMMdd-HHmm.apk` when `VERSION_PATCH=0`); passing `-PincludeTimestamp=true` also sets `BuildConfig.BUILD_TIMESTAMP` to the matching UTC `yyyyMMdd-HHmm`.
 - **AC-6:** `.github/workflows/ci.yml` watches `version.properties` under the `changes` job filter and passes `wiki/test_ci_workflow.py`.
 
 ## Out of scope

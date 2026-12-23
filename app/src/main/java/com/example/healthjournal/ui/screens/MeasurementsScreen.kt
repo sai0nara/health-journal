@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -59,13 +60,17 @@ import com.example.healthjournal.data.local.BodyMeasurementEntry
 import com.example.healthjournal.data.local.UnitConverter
 import com.example.healthjournal.data.local.UnitSettings
 import com.example.healthjournal.data.local.UnitSystem
+import com.example.healthjournal.domain.BackToTopPolicy
 import com.example.healthjournal.domain.GoalValidator
 import com.example.healthjournal.domain.MeasurementField
 import com.example.healthjournal.domain.toParamTrend
 import com.example.healthjournal.domain.valueFor
+import com.example.healthjournal.ui.components.BACK_TO_TOP_FAB_VISUAL_GAP
+import com.example.healthjournal.ui.components.BackToTopFab
 import com.example.healthjournal.ui.components.GoalSheet
 import com.example.healthjournal.ui.components.MeasurementEntrySheet
 import com.example.healthjournal.ui.components.ParamTrendChart
+import com.example.healthjournal.ui.components.rememberBackToTopState
 import com.example.healthjournal.viewmodel.BodyAnalyticsViewModel
 import com.example.healthjournal.viewmodel.BodyMeasurementViewModel
 import java.text.SimpleDateFormat
@@ -97,6 +102,16 @@ fun MeasurementsScreen(
     val context = LocalContext.current
     val dateFormat = remember { SimpleDateFormat("d MMM yyyy", Locale.getDefault()) }
     val pagerState = rememberPagerState(initialPage = 0) { MeasurementField.entries.size }
+    val listState = rememberLazyListState()
+    val activeProfileId = activeProfile?.id
+    val measurementsContextKey = remember(activeProfileId) {
+        BackToTopPolicy.measurementsContextKey(activeProfileId)
+    }
+    val backToTopState = rememberBackToTopState(
+        listState = listState,
+        listIsNotEmpty = entries.isNotEmpty(),
+        contextKey = measurementsContextKey
+    )
 
     // Two-way sync: swiping updates the ViewModel tab, tapping a tab animates the pager.
     LaunchedEffect(pagerState) {
@@ -150,16 +165,27 @@ fun MeasurementsScreen(
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    viewModel.startCapture()
-                    showMeasurementSheet = true
-                }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(BACK_TO_TOP_FAB_VISUAL_GAP)
             ) {
-                Icon(
-                    Icons.Default.Straighten,
-                    contentDescription = stringResource(R.string.history_cd_add_measurements)
+                BackToTopFab(
+                    visible = backToTopState.isVisible,
+                    onClick = backToTopState.onScrollToTopClick,
+                    rawAnimatorDurationScale = backToTopState.rawAnimatorScale
                 )
+                FloatingActionButton(
+                    onClick = {
+                        viewModel.startCapture()
+                        showMeasurementSheet = true
+                    },
+                    modifier = Modifier.testTag("measurements_add_fab")
+                ) {
+                    Icon(
+                        Icons.Default.Straighten,
+                        contentDescription = stringResource(R.string.history_cd_add_measurements)
+                    )
+                }
             }
         },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
@@ -259,6 +285,8 @@ fun MeasurementsScreen(
                 }
             } else {
                 LazyColumn(
+                    state = listState,
+                    modifier = Modifier.testTag("measurements_list"),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {

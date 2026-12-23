@@ -163,6 +163,7 @@
     <string name="history_cd_add_entry">Добавить запись</string>
     <string name="history_cd_expanded_image">Увеличенное изображение</string>
     <string name="history_cd_archive">Архивировать</string>
+    <string name="history_cd_back_to_top">Наверх</string>
 
     <!-- Workout -->
     <string name="action_back_label">Назад</string>

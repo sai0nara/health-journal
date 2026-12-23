@@ -38,12 +38,18 @@ if (resolvedVersionCode <= 0) {
     throw GradleException("Derived versionCode must be > 0, got $resolvedVersionCode")
 }
 val resolvedVersionName = "$versionMajor.$versionMinor.$versionPatch"
+val apkVersionName = if (versionPatch == 0) {
+    "$versionMajor.$versionMinor"
+} else {
+    resolvedVersionName
+}
 
+val apkBuildTimestamp: String = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).apply {
+    timeZone = TimeZone.getTimeZone("UTC")
+}.format(Date())
 val includeBuildTimestamp = (project.findProperty("includeTimestamp") as? String) == "true"
 val resolvedBuildTimestamp: String = if (includeBuildTimestamp) {
-    SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).apply {
-        timeZone = TimeZone.getTimeZone("UTC")
-    }.format(Date())
+    apkBuildTimestamp
 } else {
     "dev"
 }
@@ -134,13 +140,7 @@ android {
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
-            val version = output.versionName.get()
-            val fileName = when {
-                includeBuildTimestamp -> "app-${variant.name}-v$version-$resolvedBuildTimestamp.apk"
-                variant.name == "dist" -> "app-${variant.name}-v$version.apk"
-                else -> "app-${variant.name}-v$version-$resolvedBuildTimestamp.apk"
-            }
-            output.outputFileName.set(fileName)
+            output.outputFileName.set("app-${variant.name}-v$apkVersionName-$apkBuildTimestamp.apk")
         }
     }
 }

@@ -54,8 +54,12 @@ import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
 import com.example.healthjournal.data.local.JournalEntry
 import com.example.healthjournal.data.local.UnitSettings
+import com.example.healthjournal.domain.BackToTopPolicy
 import com.example.healthjournal.domain.HistoryDateFilter
 import com.example.healthjournal.ui.components.AboutAppDialog
+import com.example.healthjournal.ui.components.BACK_TO_TOP_FAB_VISUAL_GAP
+import com.example.healthjournal.ui.components.BackToTopFab
+import com.example.healthjournal.ui.components.rememberBackToTopState
 import com.example.healthjournal.R
 import com.example.healthjournal.domain.GestureAxis
 import com.example.healthjournal.domain.SwipeArchivePolicy
@@ -85,6 +89,7 @@ fun HistoryScreen(
     onSwitchProfile: (String) -> Unit = {}
 ) {
     val entries by viewModel.allEntries.collectAsState()
+    val activeProfileId by viewModel.activeProfileId.collectAsState()
     val activeProfile by viewModel.activeProfile.collectAsState()
     val isAscending by viewModel.isAscending.collectAsState()
     val selectedTags by viewModel.selectedTags.collectAsState()
@@ -146,6 +151,23 @@ fun HistoryScreen(
     val dateFilter by viewModel.dateFilter.collectAsState()
     val visibleMonth by viewModel.visibleMonth.collectAsState()
     val daysWithEntries by viewModel.daysWithEntriesInVisibleMonth.collectAsState()
+
+    val listState = rememberLazyListState()
+    val historyContextKey = remember(activeProfileId, searchQuery, selectedTags, dateFilter, isAscending) {
+        BackToTopPolicy.historyContextKey(
+            activeProfileId = activeProfileId,
+            searchQuery = searchQuery,
+            selectedTags = selectedTags,
+            dateFilter = dateFilter,
+            isAscending = isAscending
+        )
+    }
+    val backToTopState = rememberBackToTopState(
+        listState = listState,
+        listIsNotEmpty = entries.isNotEmpty(),
+        contextKey = historyContextKey,
+        isInlinePanelExpanded = isCalendarExpanded
+    )
 
     if (showAboutDialog) {
         AboutAppDialog(onDismiss = { showAboutDialog = false })
@@ -228,11 +250,21 @@ fun HistoryScreen(
         },
         floatingActionButton = {
             if (!isCalendarExpanded) {
-                FloatingActionButton(
-                    onClick = onAddEntryClick,
-                    modifier = Modifier.testTag("history_add_entry_fab")
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(BACK_TO_TOP_FAB_VISUAL_GAP)
                 ) {
-                    Icon(Icons.Default.Add, contentDescription = stringResource(R.string.history_cd_add_entry))
+                    BackToTopFab(
+                        visible = backToTopState.isVisible,
+                        onClick = backToTopState.onScrollToTopClick,
+                        rawAnimatorDurationScale = backToTopState.rawAnimatorScale
+                    )
+                    FloatingActionButton(
+                        onClick = onAddEntryClick,
+                        modifier = Modifier.testTag("history_add_entry_fab")
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = stringResource(R.string.history_cd_add_entry))
+                    }
                 }
             }
         }
@@ -356,9 +388,9 @@ fun HistoryScreen(
                         }
                     }
                 } else {
-                    val listState = rememberLazyListState()
                     LazyColumn(
                         state = listState,
+                        modifier = Modifier.testTag("history_list"),
                         contentPadding = PaddingValues(16.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {

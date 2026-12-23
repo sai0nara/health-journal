@@ -56,4 +56,27 @@ class LocalizationParityTest {
             missing.isEmpty()
         )
     }
+
+    private fun stringValue(stringsXml: File, key: String): String? {
+        val doc = DocumentBuilderFactory.newInstance()
+            .newDocumentBuilder().parse(stringsXml)
+        val nodes = doc.getElementsByTagName("string")
+        for (i in 0 until nodes.length) {
+            val item = nodes.item(i)
+            if (item.attributes.getNamedItem("name").nodeValue == key) {
+                return item.textContent
+            }
+        }
+        return null
+    }
+
+    @Test
+    fun backToTopContentDescription_isLocalizedInEnglishAndRussian() {
+        val resDir = resolveResDir()
+        val en = stringValue(File(resDir, "values/strings.xml"), "history_cd_back_to_top")
+        val ru = stringValue(File(resDir, "values-ru/strings.xml"), "history_cd_back_to_top")
+
+        org.junit.Assert.assertEquals("Back to top", en)
+        org.junit.Assert.assertEquals("Наверх", ru)
+    }
 }

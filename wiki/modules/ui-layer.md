@@ -2,7 +2,7 @@
 
 > The Jetpack Compose (Material 3) screens, reusable components, and theme that make up the app's interface.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-22
 
 ## What lives here
 
@@ -78,7 +78,7 @@ new active profile.
   export and restore screens in the [[export-restore]] feature.
 - **Components** — reusable pieces such as `TodayBottomBar`, `QuickLogBottomSheet` (with an in-sheet 5-vital picker launching `VitalLogSheet` directly over `MainScreen`), `AddFoodBottomSheet`, `BarcodeScannerSheet` (CameraX preview + bundled ML Kit EAN/UPC decoding via `MlKitBarcodeAnalyzer`), `CustomFoodSheet`, `NutritionGoalsSheet`, `ProfileSwitcher`, `JournalEntryItem`, `RichTextToolbar`, `AboutAppDialog`,
   `MeasurementEntrySheet`, `VitalLogSheet`, `VitalsEntrySheet`, `VitalsFieldsEditor` (plus `CategoryVitalsFieldsEditor`),
-  `ParamTrendChart`, and `SharedSearchBar`.
+  `ParamTrendChart`, `SharedSearchBar`, and `BackToTopFab`.
 - **Theme** — a custom material theme and the medical color system under `ui/theme`.
 
 Long journal entries are truncated in the list with a "Show More" interaction point,
@@ -105,6 +105,21 @@ backed by `SwipeArchivePolicy` (50% width threshold, horizontal axis lock, scrol
 guard, armed haptic/visual state) alongside a card long-press `"Archive"` menu item,
 a TalkBack custom accessibility action, and a long/indefinite Undo snackbar.
 
+All four chronological history lists (`HistoryScreen`, `ArchiveScreen`, `VitalsScreen`,
+and `MeasurementsScreen`) hoist `rememberLazyListState()` outside their empty branches
+with stable `entry_id` keys and expose the shared `BackToTopFab` (`rememberBackToTopState`
+in `ui/components/BackToTopFab.kt`) governed by `BackToTopPolicy`
+(`domain/BackToTopPolicy.kt`). Visibility uses `derivedStateOf` over the entry-only
+`LazyColumn`, plus inline `HistoryCalendarPanel` suppression on `HistoryScreen`.
+History, Vitals, and Measurements stack the `SmallFloatingActionButton` above their
+primary capture FABs, while Archive hosts it standalone (including selection mode).
+`Bundle`-safe `rememberSaveable` context keys reset scroll on filter/sort/metric/window/profile
+changes while preserving scroll across rotation, process death, Archive multi-select,
+Measurements chart-tab switches, and transient `null` profiles on `MeasurementsScreen`.
+Scroll dispatch reads `Settings.Global.ANIMATOR_DURATION_SCALE` (with a Compose test
+override seam) to choose between instant reduced-motion jump, direct animation, and
+deep-list pre-snap plus animation.
+
 ## Cross-references
 
 - [[viewmodel-layer]] — the state and logic behind every screen.
@@ -113,8 +128,12 @@ a TalkBack custom accessibility action, and a long/indefinite Undo snackbar.
 
 ## Sources
 
-- `app/src/main/java/com/example/healthjournal/ui/screens/HistoryScreen.kt` — the main history feed screen and `SwipeToArchiveWrapper`; its empty state names the active profile.
+- `app/src/main/java/com/example/healthjournal/ui/screens/HistoryScreen.kt` — the main history feed screen, hoisted `LazyListState`, `BackToTopFab` stacking, and `SwipeToArchiveWrapper`; its empty state names the active profile.
+- `app/src/main/java/com/example/healthjournal/ui/screens/ArchiveScreen.kt` — archived entries screen with hoisted `LazyListState`, standalone `BackToTopFab`, and multi-select preservation.
+- `app/src/main/java/com/example/healthjournal/ui/screens/VitalsScreen.kt` — per-metric vitals trends and history screen with hoisted `LazyListState` and `BackToTopFab` stacking.
 - `app/src/main/java/com/example/healthjournal/domain/SwipeArchivePolicy.kt` — pure swipe-to-archive threshold, release, and axis-lock policy.
+- `app/src/main/java/com/example/healthjournal/domain/BackToTopPolicy.kt` — pure back-to-top visibility, scale, dispatch, and context-key policy.
+- `app/src/main/java/com/example/healthjournal/ui/components/BackToTopFab.kt` — shared `SmallFloatingActionButton` and `rememberBackToTopState` controller.
 - `app/src/main/java/com/example/healthjournal/ui/screens/AddEntryScreen.kt` — the entry create/edit/read-only screen with inline manual vitals; it captures the target profile when the form opens and confirms the target profile before Health Connect import.
 - `app/src/main/java/com/example/healthjournal/ui/screens/MeasurementsScreen.kt` — body measurements and goals screen; its empty state names the active profile.
 - `app/src/main/java/com/example/healthjournal/ui/components/JournalEntryItem.kt` — the entry card with vitals chips and the quick-add action.

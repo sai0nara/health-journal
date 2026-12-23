@@ -31,11 +31,40 @@ object AppVersion {
         return code
     }
 
+    private val APK_TIMESTAMP_REGEX = Regex("""^\d{8}-\d{4}$""")
+
     /**
      * Validates SemVer components and formats `MAJOR.MINOR.PATCH` for `BuildConfig.VERSION_NAME`.
      */
     fun formatVersionName(major: Int, minor: Int, patch: Int): String {
         computeVersionCode(major, minor, patch)
         return "$major.$minor.$patch"
+    }
+
+    /**
+     * Validates SemVer components and formats the compact version string used in APK filenames:
+     * `MAJOR.MINOR` when [patch] is `0` (e.g. `1.2.0` -> `"1.2"`), otherwise `MAJOR.MINOR.PATCH`.
+     */
+    fun formatApkVersionName(major: Int, minor: Int, patch: Int): String {
+        computeVersionCode(major, minor, patch)
+        return if (patch == 0) "$major.$minor" else "$major.$minor.$patch"
+    }
+
+    /**
+     * Formats the APK filename `app-<buildType>-v<apkVersion>-<yyyyMMdd-HHmm>.apk`.
+     */
+    fun formatApkFileName(
+        buildType: String,
+        major: Int,
+        minor: Int,
+        patch: Int,
+        timestamp: String
+    ): String {
+        require(buildType.isNotBlank()) { "buildType must not be blank" }
+        require(APK_TIMESTAMP_REGEX.matches(timestamp)) {
+            "timestamp must match yyyyMMdd-HHmm, got '$timestamp'"
+        }
+        val apkVersion = formatApkVersionName(major, minor, patch)
+        return "app-$buildType-v$apkVersion-$timestamp.apk"
     }
 }
