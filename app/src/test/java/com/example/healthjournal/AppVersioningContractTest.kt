@@ -58,6 +58,50 @@ class AppVersioningContractTest {
     }
 
     @Test
+    fun formatApkVersionName_omitsZeroPatchAndKeepsNonZeroPatch() {
+        assertEquals("1.2", AppVersion.formatApkVersionName(1, 2, 0))
+        assertEquals("1.2.3", AppVersion.formatApkVersionName(1, 2, 3))
+        assertEquals("2.0", AppVersion.formatApkVersionName(2, 0, 0))
+        assertTrue(runCatching { AppVersion.formatApkVersionName(0, 0, 0) }.isFailure)
+        assertTrue(runCatching { AppVersion.formatApkVersionName(1, 100, 0) }.isFailure)
+    }
+
+    @Test
+    fun formatApkFileName_matchesBuildTypeCompactVersionAndTimestampPattern() {
+        assertEquals(
+            "app-debug-v1.2-20261223-1122.apk",
+            AppVersion.formatApkFileName("debug", 1, 2, 0, "20261223-1122")
+        )
+        assertEquals(
+            "app-dist-v1.2-20261223-1122.apk",
+            AppVersion.formatApkFileName("dist", 1, 2, 0, "20261223-1122")
+        )
+        assertEquals(
+            "app-dist-v1.2.5-20261223-1122.apk",
+            AppVersion.formatApkFileName("dist", 1, 2, 5, "20261223-1122")
+        )
+        assertTrue(runCatching { AppVersion.formatApkFileName(" ", 1, 2, 0, "20261223-1122") }.isFailure)
+        assertTrue(runCatching { AppVersion.formatApkFileName("dist", 1, 2, 0, "dev") }.isFailure)
+        assertTrue(runCatching { AppVersion.formatApkFileName("dist", 1, 2, 0, "2026-12-23") }.isFailure)
+    }
+
+    @Test
+    fun gradleBuildScript_formatsApkOutputWithCompactVersionAndTimestamp() {
+        val gradleFile = File(resolveProjectRootDir(), "app/build.gradle.kts")
+        assertTrue("Missing app/build.gradle.kts at ${gradleFile.absolutePath}", gradleFile.isFile)
+        val script = gradleFile.readText()
+        assertTrue(
+            "Expected apkVersionName omitting .0 when versionPatch == 0",
+            script.contains("val apkVersionName = if (versionPatch == 0)") &&
+                script.contains("\"\$versionMajor.\$versionMinor\"")
+        )
+        assertTrue(
+            "Expected output.outputFileName pattern app-\${variant.name}-v\$apkVersionName-\$apkBuildTimestamp.apk",
+            script.contains("output.outputFileName.set(\"app-\${variant.name}-v\$apkVersionName-\$apkBuildTimestamp.apk\")")
+        )
+    }
+
+    @Test
     fun buildConfig_matchesVersionPropertiesSingleSourceOfTruth() {
         val propsFile = resolveVersionPropertiesFile()
         assertTrue("Missing version.properties at ${propsFile.absolutePath}", propsFile.isFile)

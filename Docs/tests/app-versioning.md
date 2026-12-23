@@ -2,7 +2,7 @@
 
 > Maps the PRD acceptance criteria (`AC-1`–`AC-6`) and PSD edge cases to automated JVM contract checks, Compose UI tests, and CI workflow policy assertions.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-23
 
 ## Automated coverage
 
@@ -23,7 +23,7 @@ Last updated: 2026-12-07
 | T-4 | Clean `app_name` strings (`AC-3`) | EN and RU `strings.xml` present | Assert `<string name="app_name">` contents in `AppVersioningContractTest`. | Both EN and RU declare strictly `Health Journal` with no hardcoded version suffix. |
 | T-5 | `AboutAppDialog` metadata (`AC-4`) | Connected Android device/emulator | Run `AboutAppDialogTest` with `-PcomposeRunner=true`. | Dialog displays `BuildConfig.VERSION_NAME`, `BuildConfig.VERSION_CODE`, `BuildConfig.BUILD_TIMESTAMP`, and `BuildConfig.BUILD_TYPE`. |
 | T-6 | Default cacheable & timestamped `BUILD_TIMESTAMP` (`AC-5`) | Gradle project configured | Run `:app:testDebugUnitTest` without and with `-PincludeTimestamp=true`. | Default run has `"dev"`; `-PincludeTimestamp=true` matches `^\d{8}-\d{4}$`. |
-| T-7 | Clean un-timestamped `dist` APK output (`AC-5`) | JDK 25 toolchain configured | Run `./gradlew :app:assembleDist`. | Succeeds and produces `app-dist-v<version>.apk` under `app/build/outputs/apk/dist/`. |
+| T-7 | Timestamped compact `debug` & `dist` APK outputs (`AC-5`) | JDK 25 toolchain configured | Run `./gradlew :app:assembleDebug :app:assembleDist`. | Succeeds and produces `app-debug-v<apkVersion>-<UTC yyyyMMdd-HHmm>.apk` and `app-dist-v<apkVersion>-<UTC yyyyMMdd-HHmm>.apk` (e.g., `v1.2` when `VERSION_PATCH=0`) under `app/build/outputs/apk/{debug,dist}/`. |
 | T-8 | CI `version.properties` filter (`AC-6`) | `.github/workflows/ci.yml` present | Run `python3 wiki/test_ci_workflow.py`. | Asserts `'version.properties'` is watched by `dorny/paths-filter@v3` in `changes`. |
 
 ## Manual checks

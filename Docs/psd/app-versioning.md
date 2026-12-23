@@ -2,7 +2,7 @@
 
 > Configuration-time SemVer parsing in `app/build.gradle.kts`, shared arithmetic/bounds rules in `AppVersion`, clean resource strings, UI metadata exposure, and deterministic APK naming.
 
-Last updated: 2026-12-07
+Last updated: 2026-12-23
 
 ## Overview
 
@@ -24,7 +24,7 @@ The design implements `Docs/prd/app-versioning.md` without adding third-party Gr
 1. Maintainer updates `VERSION_MAJOR`, `VERSION_MINOR`, and `VERSION_PATCH` in `version.properties`.
 2. During Gradle configuration of `:app`, `app/build.gradle.kts` loads `version.properties`, validates integer parsing and component bounds (`0..214747`, `0..99`, `0..99`, product `> 0`), computes `resolvedVersionCode` and `resolvedVersionName`, and assigns them to `android.defaultConfig`.
 3. `resolvedBuildTimestamp` checks `-PincludeTimestamp=true`: if true, formats `Date()` in `UTC` with `yyyyMMdd-HHmm`; otherwise returns `"dev"`.
-4. `androidComponents.onVariants` assigns `app-<variant>-v<version>-<timestamp>.apk` when `-PincludeTimestamp=true`, `app-dist-v<version>.apk` for un-timestamped `dist`, and `app-<variant>-v<version>-dev.apk` for other un-timestamped variants.
+4. `androidComponents.onVariants` always assigns `app-<variant>-v<apkVersion>-<apkBuildTimestamp>.apk` using UTC `yyyyMMdd-HHmm` and compact `<apkVersion>` (`MAJOR.MINOR` when `VERSION_PATCH == 0`, otherwise `MAJOR.MINOR.PATCH`).
 5. Compilation generates `BuildConfig` fields consumed at runtime by `AboutAppDialog` (`VERSION_NAME`, `VERSION_CODE`, `BUILD_TIMESTAMP`, `BUILD_TYPE`) and `OpenFoodFactsClient` (`VERSION_NAME`).
 
 ## Components
@@ -48,7 +48,7 @@ The design implements `Docs/prd/app-versioning.md` without adding third-party Gr
 | Component non-integer, missing, negative, or `>= 100` (`minor`/`patch`) | `readRequiredVersionComponent` / `AppVersion.computeVersionCode` throws | Prevents `versionCode` rollover collisions across minor/major bumps. |
 | `0.0.0` version configured | `resolvedVersionCode <= 0` check fails | Prevents invalid non-positive Android `versionCode`. |
 | Integer overflow (`MAJOR >= 214748`) | Bounded by `0..214747` (`max 2147479999`) | Guaranteed within signed 32-bit `Int.MAX_VALUE`. |
-| Developer builds across minutes | `-PincludeTimestamp` defaults to false -> `"dev"` | Kotlin and R8 build caches remain warm; `dist` APK omits redundant `-dev` suffix. |
+| Developer builds across minutes | `-PincludeTimestamp` defaults to false -> `BuildConfig.BUILD_TIMESTAMP = "dev"` | Kotlin and R8 build caches remain warm while APK filenames carry `app-<variant>-v<apkVersion>-<UTC yyyyMMdd-HHmm>.apk`. |
 | Local vs. CI timezone differences | `SimpleDateFormat` sets `TimeZone.getTimeZone("UTC")` | Timestamped release/main APKs share consistent UTC stamps across machines and runners. |
 
 ## Dependencies
