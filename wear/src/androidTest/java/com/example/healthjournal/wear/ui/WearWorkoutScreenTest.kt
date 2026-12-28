@@ -1,0 +1,87 @@
+package com.example.healthjournal.wear.ui
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import com.example.healthjournal.core.domain.CorePresetExercise
+import com.example.healthjournal.core.domain.CoreWorkoutDomain
+import com.example.healthjournal.wear.ui.components.LocalWearViewportOverride
+import com.example.healthjournal.wear.ui.components.WearViewportSpec
+import com.example.healthjournal.wear.ui.screens.WorkoutScreen
+import com.example.healthjournal.wear.ui.theme.WearHealthJournalTheme
+import com.example.healthjournal.wear.workout.ExerciseSensorStatus
+import com.example.healthjournal.wear.workout.WorkoutRunnerIntent
+import com.example.healthjournal.wear.workout.WorkoutRunnerStage
+import com.example.healthjournal.wear.workout.WorkoutRunnerState
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+
+class WearWorkoutScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Test
+    fun picker_zeroPresets_showsEmptyMessageAndStandaloneTypes() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWearViewportOverride provides WearViewportSpec(192f, 192f, isRound = true)) {
+                WearHealthJournalTheme {
+                    WorkoutScreen(state = WorkoutRunnerState(stage = WorkoutRunnerStage.PICKER), onIntent = {})
+                }
+            }
+        }
+        composeRule.onNodeWithTag("wear_workouts_empty_presets").assertIsDisplayed()
+        composeRule.onNodeWithTag("wear_workout_type_run").assertIsDisplayed()
+    }
+
+    @Test
+    fun workSet_sensorDenied_showsFallbackAndCompletesSet() {
+        var completed = false
+        val matrix = CoreWorkoutDomain.buildStrengthMatrixFromPreset(
+            listOf(CorePresetExercise("sq", "Squat", targetSets = 2, defaultReps = 5, defaultWeightKg = 80.0, restSeconds = 60))
+        ) { e, s -> "$e-$s" }
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWearViewportOverride provides WearViewportSpec(200f, 240f, isRound = false)) {
+                WearHealthJournalTheme {
+                    WorkoutScreen(
+                        state = WorkoutRunnerState(
+                            stage = WorkoutRunnerStage.WORK_SET,
+                            sessionId = "s1",
+                            exercises = matrix,
+                            editingWeightKg = 80.0,
+                            editingReps = 5,
+                            sensorStatus = ExerciseSensorStatus.DISABLED_OR_DENIED
+                        ),
+                        onIntent = { if (it is WorkoutRunnerIntent.CompleteCurrentSet) completed = true }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("wear_workout_live_hr").assertIsDisplayed()
+        composeRule.onNodeWithTag("wear_workout_complete_set").performClick()
+        assertTrue(completed)
+    }
+
+    @Test
+    fun ambientMode_rendersMonochromeTimerLayout() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWearViewportOverride provides WearViewportSpec(227f, 227f, isRound = true)) {
+                WearHealthJournalTheme {
+                    WorkoutScreen(
+                        state = WorkoutRunnerState(
+                            stage = WorkoutRunnerStage.WORK_SET,
+                            sessionId = "s1",
+                            elapsedSeconds = 125L,
+                            isAmbientMode = true
+                        ),
+                        onIntent = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("wear_workout_ambient_root").assertIsDisplayed()
+    }
+}

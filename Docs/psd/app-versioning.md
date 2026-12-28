@@ -2,7 +2,7 @@
 
 > Configuration-time SemVer parsing in `app/build.gradle.kts`, shared arithmetic/bounds rules in `AppVersion`, clean resource strings, UI metadata exposure, and deterministic APK naming.
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## Overview
 
@@ -11,7 +11,7 @@ The design implements `Docs/prd/app-versioning.md` without adding third-party Gr
 ## Architecture
 
 1. **Build Configuration Layer (`version.properties` + `app/build.gradle.kts`):** Reads and validates `VERSION_MAJOR`, `VERSION_MINOR`, and `VERSION_PATCH`, derives `resolvedVersionCode` and `resolvedVersionName`, resolves UTC or `"dev"` `BUILD_TIMESTAMP`, names variant APKs, and injects repo paths into JVM test tasks.
-2. **Domain Validation Layer (`AppVersion.kt`):** Mirrors the exact range constraints (`0..214747`, `0..99`, `0..99`) and `MAJOR * 10000 + MINOR * 100 + PATCH` formula in Kotlin so JVM unit tests can assert bounds and monotonicity without executing Gradle.
+2. **Domain Validation Layer (`AppVersion.kt`):** Mirrors the exact range constraints (`0..99`, `0..99`, `0..99`) and `MAJOR * 10000 + MINOR * 100 + PATCH` formula (plus Wear OS `+20_000_000` multi-APK offset) in Kotlin so JVM unit tests can assert bounds and monotonicity without executing Gradle.
 3. **UI & Resource Layer (`strings.xml`, `values-ru/strings.xml`, `AboutAppDialog.kt`):** Separates app identity (`app_name = "Health Journal"`) from version telemetry (`about_version_format` taking `%1$s`, `%2$d`, `%3$s`).
 4. **CI Layer (`.github/workflows/ci.yml` + `wiki/test_ci_workflow.py`):** Watches `version.properties` in `dorny/paths-filter@v3` so version-only bumps trigger `android-check`.
 
@@ -22,7 +22,7 @@ The design implements `Docs/prd/app-versioning.md` without adding third-party Gr
 ## Data flow
 
 1. Maintainer updates `VERSION_MAJOR`, `VERSION_MINOR`, and `VERSION_PATCH` in `version.properties`.
-2. During Gradle configuration of `:app`, `app/build.gradle.kts` loads `version.properties`, validates integer parsing and component bounds (`0..214747`, `0..99`, `0..99`, product `> 0`), computes `resolvedVersionCode` and `resolvedVersionName`, and assigns them to `android.defaultConfig`.
+2. During Gradle configuration of `:app`, `app/build.gradle.kts` loads `version.properties`, validates integer parsing and component bounds (`0..99`, `0..99`, `0..99`, product `> 0`), computes `resolvedVersionCode` and `resolvedVersionName`, and assigns them to `android.defaultConfig`.
 3. `resolvedBuildTimestamp` checks `-PincludeTimestamp=true`: if true, formats `Date()` in `UTC` with `yyyyMMdd-HHmm`; otherwise returns `"dev"`.
 4. `androidComponents.onVariants` always assigns `app-<variant>-v<apkVersion>-<apkBuildTimestamp>.apk` using UTC `yyyyMMdd-HHmm` and compact `<apkVersion>` (`MAJOR.MINOR` when `VERSION_PATCH == 0`, otherwise `MAJOR.MINOR.PATCH`).
 5. Compilation generates `BuildConfig` fields consumed at runtime by `AboutAppDialog` (`VERSION_NAME`, `VERSION_CODE`, `BUILD_TIMESTAMP`, `BUILD_TYPE`) and `OpenFoodFactsClient` (`VERSION_NAME`).
@@ -47,7 +47,7 @@ The design implements `Docs/prd/app-versioning.md` without adding third-party Gr
 | `version.properties` missing | `app/build.gradle.kts` throws `GradleException` | Build fails immediately instead of falling back to stale defaults. |
 | Component non-integer, missing, negative, or `>= 100` (`minor`/`patch`) | `readRequiredVersionComponent` / `AppVersion.computeVersionCode` throws | Prevents `versionCode` rollover collisions across minor/major bumps. |
 | `0.0.0` version configured | `resolvedVersionCode <= 0` check fails | Prevents invalid non-positive Android `versionCode`. |
-| Integer overflow (`MAJOR >= 214748`) | Bounded by `0..214747` (`max 2147479999`) | Guaranteed within signed 32-bit `Int.MAX_VALUE`. |
+| Major version ceiling (`MAJOR >= 100`) | Bounded by `0..99` (`max 999_999` phone, `20_999_999` wear) | Reserves disjoint multi-APK `versionCode` space for `:wear` (`+20_000_000`). |
 | Developer builds across minutes | `-PincludeTimestamp` defaults to false -> `BuildConfig.BUILD_TIMESTAMP = "dev"` | Kotlin and R8 build caches remain warm while APK filenames carry `app-<variant>-v<apkVersion>-<UTC yyyyMMdd-HHmm>.apk`. |
 | Local vs. CI timezone differences | `SimpleDateFormat` sets `TimeZone.getTimeZone("UTC")` | Timestamped release/main APKs share consistent UTC stamps across machines and runners. |
 

@@ -767,4 +767,20 @@
     <string name="eat_diary_barcode_not_found">Product not found (%1$s) — Create Custom Food</string>
     <string name="eat_diary_barcode_offline">Offline (%1$s) — Create Custom Food</string>
     <string name="eat_diary_custom_food_barcode">Barcode (optional)</string>
+    <string name="settings_section_watch_companion">Smartwatch Companion</string>
+    <string name="settings_watch_status_connected">Connected — %1$s</string>
+    <string name="settings_watch_status_disconnected">Disconnected — %1$s</string>
+    <string name="settings_watch_status_unpaired">No paired Wear OS watch found</string>
+    <string name="settings_watch_bound_profile">Bound Profile</string>
+    <string name="settings_watch_last_sync">Last watch sync: %1$s</string>
+    <string name="settings_watch_last_sync_never">Never</string>
+    <string name="settings_watch_sync_now">Sync Watch Now</string>
+    <string name="settings_watch_sync_error">Watch unreachable — will sync on reconnect</string>
+    <string name="settings_watch_retry">Retry</string>
+    <string name="settings_watch_switch_title">Switch watch profile?</string>
+    <string name="settings_watch_switch_body_connected">Cached records for the previous profile on your watch will be cleared after flushing pending updates.</string>
+    <string name="settings_watch_switch_body_disconnected">Your watch is currently disconnected. Force-switching clears the prior profile cache on reconnect and may discard unsynced watch edits.</string>
+    <string name="settings_watch_switch_confirm">Switch Profile</string>
+    <string name="settings_watch_force_switch">Force Switch</string>
+    <string name="settings_watch_switch_cancel">Cancel</string>
 </resources>

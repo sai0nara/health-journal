@@ -692,6 +692,38 @@ class MigrationTest {
         )
     }
 
+    @Test
+    fun migrate23To24_AddsWatchSyncTablesAndPreservesEatDiaryData() {
+        helper.createDatabase("$dbName-23-24", 23).apply {
+            execSQL(
+                "INSERT INTO water_logs (id, profileId, localDate, timestamp, createdAt, amountMl, lastModified) " +
+                    "VALUES ('w_23_24', 'self', '2026-12-24', 1000, 1000, 250, 1000)"
+            )
+            close()
+        }
+
+        val db = helper.runMigrationsAndValidate(
+            "$dbName-23-24",
+            24,
+            true,
+            JournalDatabase.MIGRATION_23_24
+        )
+
+        db.query("SELECT amountMl FROM water_logs WHERE id = 'w_23_24'").use { cursor ->
+            org.junit.Assert.assertTrue(cursor.moveToFirst())
+            org.junit.Assert.assertEquals(250, cursor.getInt(0))
+        }
+
+        db.execSQL(
+            "INSERT INTO processed_watch_batches (batchId, watchBindingEpoch, processedAt) " +
+                "VALUES ('b1', 1, 2000)"
+        )
+        db.execSQL(
+            "INSERT INTO watch_workout_hc_ledger (sessionId, profileId, clientRecordId, writtenAt) " +
+                "VALUES ('s1', 'self', 'hj_workout_s1', 2000)"
+        )
+    }
+
     private fun assertProfileId(
         db: androidx.sqlite.db.SupportSQLiteDatabase,
         table: String,

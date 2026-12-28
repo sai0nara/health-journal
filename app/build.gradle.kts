@@ -30,7 +30,7 @@ fun readRequiredVersionComponent(key: String, range: IntRange): Int {
     return value
 }
 
-val versionMajor = readRequiredVersionComponent("VERSION_MAJOR", 0..214_747)
+val versionMajor = readRequiredVersionComponent("VERSION_MAJOR", 0..99)
 val versionMinor = readRequiredVersionComponent("VERSION_MINOR", 0..99)
 val versionPatch = readRequiredVersionComponent("VERSION_PATCH", 0..99)
 val resolvedVersionCode = versionMajor * 10_000 + versionMinor * 100 + versionPatch
@@ -235,6 +235,8 @@ tasks.register<Exec>("pullAllureResults") {
 }
 
 dependencies {
+    implementation(project(":core-domain"))
+
     val room_version = "2.7.1"
     val work_version = "2.9.0"
 
@@ -272,6 +274,9 @@ dependencies {
     // WorkManager for sync
     implementation("androidx.work:work-runtime-ktx:$work_version")
     androidTestImplementation("androidx.work:work-testing:$work_version")
+
+    // Google Play Services Wearable Data Layer for vendor-neutral Wear OS companion sync
+    implementation("com.google.android.gms:play-services-wearable:18.2.0")
 
     // Health Connect
     implementation("androidx.health.connect:connect-client:1.1.0-alpha11")

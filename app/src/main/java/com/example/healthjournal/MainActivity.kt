@@ -43,10 +43,19 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
 
         val database = JournalDatabase.getDatabase(this)
+        val watchBindingStore = com.example.healthjournal.data.local.WatchBindingSettings.store(this)
+        val watchCoordinator = com.example.healthjournal.sync.wear.PhoneWearBindingCoordinator(
+            bindingStore = watchBindingStore,
+            gateway = com.example.healthjournal.sync.wear.PlayServicesWearDataLayerGateway(this),
+            dataSource = com.example.healthjournal.sync.wear.RoomWatchSnapshotDataSource(this, database)
+        )
         val profileRepository = ProfileRepository(
             profileDao = database.profileDao(),
             settings = SharedPreferencesActiveProfileStore(this),
-            eraser = RoomProfileDataEraser(database, application.filesDir)
+            eraser = RoomProfileDataEraser(database, application.filesDir),
+            onProfileArchivedOrDeleted = { deletedId ->
+                runCatching { watchCoordinator.onProfileArchivedOrDeleted(deletedId) }
+            }
         )
         lifecycleScope.launch {
             profileRepository.ensureSelfProfile()
@@ -284,6 +293,17 @@ class MainActivity : ComponentActivity() {
                         val weeklyTarget by goalsRepository.workoutWeeklyTarget.collectAsState(
                             initial = com.example.healthjournal.data.GoalsRepository.DEFAULT_WORKOUT_WEEKLY_TARGET
                         )
+                        val activeProfiles by profileRepository.activeProfiles.collectAsState(initial = emptyList())
+                        val watchBindingState by watchBindingStore.state.collectAsState()
+                        val watchSyncError = androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf(false)
+                        }
+                        val watchCompanionState = androidx.compose.runtime.remember {
+                            androidx.compose.runtime.mutableStateOf<com.example.healthjournal.sync.wear.SmartwatchCompanionUiState?>(null)
+                        }
+                        androidx.compose.runtime.LaunchedEffect(watchBindingState, watchSyncError.value) {
+                            watchCompanionState.value = watchCoordinator.readCompanionUiState(syncError = watchSyncError.value)
+                        }
                         com.example.healthjournal.ui.screens.SettingsScreen(
                             viewModel = viewModel,
                             onBack = { navController.popBackStack() },
@@ -292,7 +312,26 @@ class MainActivity : ComponentActivity() {
                                 scope.launch { goalsRepository.setWorkoutWeeklyTarget(newTarget) }
                             },
                             profileSwitcher = profileSwitcher,
-                            onSwitchProfile = switchProfile
+                            onSwitchProfile = switchProfile,
+                            watchCompanionState = watchCompanionState.value,
+                            availableWatchProfiles = activeProfiles,
+                            onSelectWatchProfile = { targetProfileId, forceWhenDisconnected ->
+                                scope.launch {
+                                    watchCoordinator.switchBoundProfile(targetProfileId, forceWhenDisconnected)
+                                    watchCompanionState.value = watchCoordinator.readCompanionUiState(syncError = false)
+                                }
+                            },
+                            onSyncWatchNow = {
+                                scope.launch {
+                                    val result = watchCoordinator.syncWatchNow()
+                                    watchSyncError.value = !result.connected
+                                    watchCompanionState.value = watchCoordinator.readCompanionUiState(syncError = watchSyncError.value)
+                                }
+                            },
+                            onUnitSystemChanged = { newUnits ->
+                                vitalsUnitSystemFlow.value = newUnits
+                                scope.launch { runCatching { watchCoordinator.pushCurrentSnapshot() } }
+                            }
                         )
                     }
                     composable("workout") {

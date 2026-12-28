@@ -2,7 +2,7 @@
 
 > Single-source-of-truth Semantic Versioning and monotonic Android `versionCode` derivation across Gradle builds, launcher naming, the About dialog, distribution APKs, HTTP user-agent headers, and CI change detection.
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 ## Overview
 
@@ -34,7 +34,7 @@ This feature centralizes SemVer components (`VERSION_MAJOR`, `VERSION_MINOR`, `V
 ## Functional requirements
 
 - **FR-1 (Single Source of Truth):** Root `version.properties` declares `VERSION_MAJOR`, `VERSION_MINOR`, and `VERSION_PATCH`. `app/build.gradle.kts` reads this file as the sole input for `defaultConfig.versionName` (`"$major.$minor.$patch"`) and `defaultConfig.versionCode` (`major * 10000 + minor * 100 + patch`).
-- **FR-2 (Configuration-Time & Domain Validation):** Both `app/build.gradle.kts` and `AppVersion` in `app/src/main/java/com/example/healthjournal/domain/AppVersion.kt` enforce `VERSION_MAJOR in 0..214747`, `VERSION_MINOR in 0..99`, `VERSION_PATCH in 0..99`, and `versionCode > 0`, failing fast if `version.properties` is missing, malformed, or out of range.
+- **FR-2 (Configuration-Time & Domain Validation):** Both `app/build.gradle.kts` and `AppVersion` in `app/src/main/java/com/example/healthjournal/domain/AppVersion.kt` enforce `VERSION_MAJOR in 0..99`, `VERSION_MINOR in 0..99`, `VERSION_PATCH in 0..99`, and `versionCode > 0` (`baseVersionCode` in `1..999_999`, leaving room for the Wear OS companion multi-APK offset `+20_000_000`), failing fast if `version.properties` is missing, malformed, or out of range.
 - **FR-3 (Clean Launcher & App Bar Name):** `app_name` in `app/src/main/res/values/strings.xml` and `app/src/main/res/values-ru/strings.xml` is strictly `Health Journal` with no hardcoded version suffix.
 - **FR-4 (Full Metadata in About & Network Client):** `AboutAppDialog` renders `BuildConfig.VERSION_NAME`, `BuildConfig.VERSION_CODE`, `BuildConfig.BUILD_TIMESTAMP`, and `BuildConfig.BUILD_TYPE`; `OpenFoodFactsClient` forwards `BuildConfig.VERSION_NAME` in its HTTP `User-Agent`.
 - **FR-5 (UTC Timestamp Gating & Compact APK Naming):** `BuildConfig.BUILD_TIMESTAMP` defaults to `"dev"` unless `-PincludeTimestamp=true` is passed (which emits the current UTC `yyyyMMdd-HHmm` stamp) so compilation and R8 task caches remain warm. Output APKs (`debug`, `dist`, `release`) always follow `app-<variant>-v<apkVersion>-<UTC yyyyMMdd-HHmm>.apk`, where `<apkVersion>` omits `.0` when `VERSION_PATCH == 0` (e.g., `app-debug-v1.2-yyyyMMdd-HHmm.apk` and `app-dist-v1.2-yyyyMMdd-HHmm.apk`).

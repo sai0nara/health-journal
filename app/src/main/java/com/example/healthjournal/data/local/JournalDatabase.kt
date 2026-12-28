@@ -24,9 +24,11 @@ import java.util.Locale
         FoodCatalogItem::class,
         MealLogEntry::class,
         WaterLogEntry::class,
-        FoodPortionMemory::class
+        FoodPortionMemory::class,
+        ProcessedWatchBatchEntity::class,
+        WatchWorkoutHcLedgerEntity::class
     ],
-    version = 23,
+    version = 24,
     exportSchema = true
 )
 @androidx.room.TypeConverters(JournalTypeConverters::class)
@@ -57,12 +59,16 @@ abstract class JournalDatabase : RoomDatabase() {
 
     abstract fun foodPortionMemoryDao(): FoodPortionMemoryDao
 
+    abstract fun processedWatchBatchDao(): ProcessedWatchBatchDao
+
+    abstract fun watchWorkoutHcLedgerDao(): WatchWorkoutHcLedgerDao
+
     companion object {
         @Volatile
         private var INSTANCE: JournalDatabase? = null
 
         /** Current Room database schema version; single-sourced for restore validation. */
-        const val CURRENT_SCHEMA_VERSION: Int = 23
+        const val CURRENT_SCHEMA_VERSION: Int = 24
 
         // v1 -> v2: add isSynced
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -550,6 +556,31 @@ abstract class JournalDatabase : RoomDatabase() {
             }
         }
 
+        // v23 -> v24: Wearable Data Layer idempotency ledger and watch-workout Health Connect dedup ledger.
+        val MIGRATION_23_24 = object : Migration(23, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `processed_watch_batches` (" +
+                        "`batchId` TEXT NOT NULL, `watchBindingEpoch` INTEGER NOT NULL, " +
+                        "`processedAt` INTEGER NOT NULL, PRIMARY KEY(`batchId`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_processed_watch_batches_processedAt` " +
+                        "ON `processed_watch_batches` (`processedAt`)"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `watch_workout_hc_ledger` (" +
+                        "`sessionId` TEXT NOT NULL, `profileId` TEXT NOT NULL, " +
+                        "`clientRecordId` TEXT NOT NULL, `writtenAt` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`sessionId`))"
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_watch_workout_hc_ledger_profileId` " +
+                        "ON `watch_workout_hc_ledger` (`profileId`)"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): JournalDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -567,7 +598,8 @@ abstract class JournalDatabase : RoomDatabase() {
                     MIGRATION_19_20,
                     MIGRATION_20_21,
                     MIGRATION_21_22,
-                    MIGRATION_22_23
+                    MIGRATION_22_23,
+                    MIGRATION_23_24
                 ).build()
                 INSTANCE = instance
                 instance

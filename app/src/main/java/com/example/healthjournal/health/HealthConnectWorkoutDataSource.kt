@@ -50,7 +50,11 @@ class HealthConnectWorkoutDataSource(context: Context) : WorkoutHealthDataSource
                         exerciseType = record.exerciseType.toSessionType(),
                         title = "Workout",
                         notes = record.notes,
-                        metadata = Metadata()
+                        metadata = if (record.clientRecordId != null) {
+                            Metadata(clientRecordId = record.clientRecordId)
+                        } else {
+                            Metadata()
+                        }
                     )
                 )
             )

@@ -3,7 +3,7 @@
 > How this repo reads wearable health metrics (steps, heart rate, sleep) from
 > Android Health Connect and writes completed workouts as exercise records.
 
-Last updated: 2026-11-06
+Last updated: 2026-12-25
 
 ## Opt-in gate
 
@@ -48,8 +48,12 @@ mapping lives on the `WorkoutHealthDataSource` seam ([JVM-tested](../tests/unit-
   training, etc.), with unknown types degrading to `UNKNOWN` instead of throwing.
 - `HealthConnectWorkoutDataSource` implements that seam against the actual Health
   Connect client: it inserts exercise records with the session's start/end
-  offsets, requests exercise read/write permissions, and gracefully reports
-  failure when permission is missing or the write throws (airplane mode).
+  offsets and an optional `clientRecordId` (`Metadata(clientRecordId = ...)`) for
+  idempotent single-producer writes of completed watch workouts, requests exercise
+  read/write permissions, and gracefully reports failure when permission is missing
+  or the write throws (airplane mode). The `:wear` module performs zero direct Health
+  Connect writes; `WatchWorkoutHealthConnectWriter` in `:app` gates writes behind
+  `HealthSyncSettings` and the `watch_workout_hc_ledger` table.
 - The viewmodel-layer always completes the journal write and summary regardless
   of Health Connect availability, so denial or offline never blocks logging.
 - A routine warm-up shares the session's single exercise record; it does not

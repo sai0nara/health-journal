@@ -109,3 +109,8 @@ This file tracks all major tracks for the project. Each track has its own detail
 - [x] **Track: Add 'Back to top' button across scrollable history lists (implements Docs/prd/history-back-to-top.md)**
   *Link: [./tracks/history_back_to_top_20261222/](./tracks/history_back_to_top_20261222/)*
 
+---
+
+- [~] **Track: Wear OS Smartwatch Companion (implements Docs/prd/smartwatch-companion.md)**
+  *Link: [./tracks/smartwatch_companion_20261223/](./tracks/smartwatch_companion_20261223/)*
+

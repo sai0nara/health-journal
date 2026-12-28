@@ -89,12 +89,16 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
             val driveHelper = driveHelperProvider(applicationContext, driveService)
 
             // 3. Sync profile metadata and profile deletions before data files
+            val watchCoordinator = com.example.healthjournal.sync.wear.PhoneWearBindingCoordinator.fromContext(applicationContext)
             val syncedProfiles = syncProfileMetadata(
                 profileDao = database.profileDao(),
                 profileDeletionDao = database.profileDeletionDao(),
                 profileRepository = profileRepository,
                 eraser = eraser,
-                driveHelper = driveHelper
+                driveHelper = driveHelper,
+                onRemoteProfileDeleted = { deletedId ->
+                    runCatching { watchCoordinator.onProfileArchivedOrDeleted(deletedId) }
+                }
             ) ?: return Result.retry()
 
             val orderedProfiles = syncedProfiles.sortedWith(
@@ -408,7 +412,8 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
             profileDeletionDao: ProfileDeletionDao,
             profileRepository: ProfileRepository,
             eraser: ProfileDataEraser,
-            driveHelper: DriveServiceHelper
+            driveHelper: DriveServiceHelper,
+            onRemoteProfileDeleted: (suspend (String) -> Unit)? = null
         ): List<ProfileEntity>? {
             val cloudProfilesJson = try {
                 driveHelper.downloadDataFile(DriveServiceHelper.PROFILES_FILE)
@@ -457,6 +462,7 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
                         }
                     }
                 }
+                onRemoteProfileDeleted?.invoke(deletedId)
             }
 
             mergeResult.deletions.forEach { marker ->

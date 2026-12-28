@@ -2,7 +2,7 @@
 
 > The Jetpack Compose (Material 3) screens, reusable components, and theme that make up the app's interface.
 
-Last updated: 2026-12-22
+Last updated: 2026-12-25
 
 ## What lives here
 
@@ -157,7 +157,8 @@ deep-list pre-snap plus animation.
 - `app/src/main/java/com/example/healthjournal/ui/screens/PresetLibraryScreen.kt` — the preset library and warm-up editor.
 - `app/src/main/java/com/example/healthjournal/ui/screens/PersonalCardScreen.kt` — the personal card and its edit/switch guard.
 - `app/src/main/java/com/example/healthjournal/ui/screens/ExportScreen.kt` — export options including PDF active-profile selection; switching is blocked while an export generates.
-- `app/src/main/java/com/example/healthjournal/MainActivity.kt` — owns the profile switcher slot, switch navigation, and Manage Profiles route.
+- `app/src/main/java/com/example/healthjournal/MainActivity.kt` — owns the profile switcher slot, switch navigation, Manage Profiles route, and Smartwatch Companion settings wiring.
+- `app/src/main/java/com/example/healthjournal/ui/screens/SettingsScreen.kt` — host screen for app settings including the Smartwatch Companion connection status, bound-profile switcher, disconnected confirmation dialog, and Sync Now action.
 - `app/src/main/java/com/example/healthjournal/ui/format/AndroidWarmupHistoryFormatter.kt` — resource-backed formatter for the persisted warm-up history line.
 - `app/src/main/java/com/example/healthjournal/ui/theme` — theme and color system sources.
 

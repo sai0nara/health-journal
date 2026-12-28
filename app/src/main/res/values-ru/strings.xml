@@ -770,4 +770,20 @@
     <string name="eat_diary_barcode_not_found">Продукт не найден (%1$s) — создать продукт</string>
     <string name="eat_diary_barcode_offline">Нет сети (%1$s) — создать продукт</string>
     <string name="eat_diary_custom_food_barcode">Штрихкод (необяз.)</string>
+    <string name="settings_section_watch_companion">Смарт-часы</string>
+    <string name="settings_watch_status_connected">Подключены — %1$s</string>
+    <string name="settings_watch_status_disconnected">Отключены — %1$s</string>
+    <string name="settings_watch_status_unpaired">Сопряжённые часы Wear OS не найдены</string>
+    <string name="settings_watch_bound_profile">Привязанный профиль</string>
+    <string name="settings_watch_last_sync">Последняя синхр. часов: %1$s</string>
+    <string name="settings_watch_last_sync_never">Никогда</string>
+    <string name="settings_watch_sync_now">Синхронизировать часы</string>
+    <string name="settings_watch_sync_error">Часы недоступны — синхронизация при подключении</string>
+    <string name="settings_watch_retry">Повторить</string>
+    <string name="settings_watch_switch_title">Сменить профиль часов?</string>
+    <string name="settings_watch_switch_body_connected">Кэш предыдущего профиля на часах будет очищен после отправки несинхронизированных записей.</string>
+    <string name="settings_watch_switch_body_disconnected">Часы сейчас отключены. Принудительное переключение очистит кэш при следующем подключении и может удалить несинхронизированные правки.</string>
+    <string name="settings_watch_switch_confirm">Сменить профиль</string>
+    <string name="settings_watch_force_switch">Переключить принудительно</string>
+    <string name="settings_watch_switch_cancel">Отмена</string>
 </resources>

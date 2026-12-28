@@ -1,6 +1,7 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
 plugins {
     id("com.android.application") version "9.4.0" apply false
+    id("org.jetbrains.kotlin.jvm") version "2.2.10" apply false
     id("org.jetbrains.kotlin.plugin.compose") version "2.2.10" apply false
     id("com.google.devtools.ksp") version "2.2.10-2.0.2" apply false
     id("org.sonarqube") version "7.6.0.18749"
@@ -44,4 +45,5 @@ sonar {
 
 tasks.matching { it.name == "sonar" }.configureEach {
     mustRunAfter(":app:lintDebug", ":app:testDebugUnitTest", ":app:jacocoDebugUnitTestReport")
+    mustRunAfter(":core-domain:test", ":wear:lintDebug", ":wear:testDebugUnitTest")
 }

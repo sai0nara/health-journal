@@ -53,6 +53,8 @@ jobs:
           filters: |
             android:
               - 'app/**'
+              - 'core-domain/**'
+              - 'wear/**'
               - 'gradle/**'
               - 'build.gradle.kts'
               - 'settings.gradle.kts'
@@ -141,7 +143,7 @@ jobs:
           fi
           GRADLE_LOG="$(mktemp)"
           set +e
-          ./gradlew :app:lintDebug :app:testDebugUnitTest :app:jacocoDebugUnitTestReport :app:assembleDist ${SONAR_TASK} -PincludeTimestamp=${INCLUDE_TIMESTAMP} --continue --stacktrace 2>&1 | tee "${GRADLE_LOG}"
+          ./gradlew :core-domain:test :app:lintDebug :app:testDebugUnitTest :app:jacocoDebugUnitTestReport :app:assembleDist :wear:lintDebug :wear:testDebugUnitTest ${SONAR_TASK} -PincludeTimestamp=${INCLUDE_TIMESTAMP} --continue --stacktrace 2>&1 | tee "${GRADLE_LOG}"
           GRADLE_RC=${PIPESTATUS[0]}
           set -e
           if [ "${GRADLE_RC}" -eq 0 ] && { [ ! -s app/build/reports/lint-results-debug.xml ] || [ ! -s app/build/reports/jacoco/jacocoDebugUnitTestReport/jacocoDebugUnitTestReport.xml ]; }; then
@@ -150,7 +152,7 @@ jobs:
           fi
           if [ "${GRADLE_RC}" -ne 0 ] && [ "${RUN_SONAR}" = "true" ] \
             && grep -q "Task :sonar FAILED" "${GRADLE_LOG}" \
-            && ! grep -qE "Task :app:(lintDebug|testDebugUnitTest|jacocoDebugUnitTestReport|assembleDist) FAILED" "${GRADLE_LOG}" \
+            && ! grep -qE "Task :(app:(lintDebug|testDebugUnitTest|jacocoDebugUnitTestReport|assembleDist)|core-domain:test|wear:(lintDebug|testDebugUnitTest)) FAILED" "${GRADLE_LOG}" \
             && grep -qiE "(429|50[0234]|Too Many Requests|timed out|timeout|connection reset|UnknownHostException|ConnectException|SocketException|IOException|Fail to request|Failed to query|temporarily unavailable)" "${GRADLE_LOG}"; then
             echo "::warning::Transient :sonar failure detected; retrying once after 15s backoff..."
             sleep 15

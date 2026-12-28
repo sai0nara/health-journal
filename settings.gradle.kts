@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Health Journal"
-include(":app")
+include(":app", ":core-domain", ":wear")
