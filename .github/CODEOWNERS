@@ -1,0 +1,16 @@
+# Security-sensitive paths require owner review
+/.github/                                             @sai0nara
+/.snyk                                                @sai0nara
+/SECURITY.md                                          @sai0nara
+/Docs/security-runbook.md                             @sai0nara
+/build.gradle.kts                                     @sai0nara
+/app/build.gradle.kts                                 @sai0nara
+/settings.gradle.kts                                  @sai0nara
+/gradle/wrapper/                                      @sai0nara
+/wiki/test_ci_workflow.py                             @sai0nara
+/app/src/main/AndroidManifest.xml                     @sai0nara
+/app/src/main/res/xml/                                @sai0nara
+/app/proguard-rules.pro                               @sai0nara
+/app/src/main/java/com/example/healthjournal/auth/    @sai0nara
+/app/src/main/java/com/example/healthjournal/sync/    @sai0nara
+/app/src/main/java/com/example/healthjournal/export/  @sai0nara

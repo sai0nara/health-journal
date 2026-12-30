@@ -65,6 +65,13 @@
     public <init>();
 }
 
+# Strip verbose and debug logs in minified builds (dist/release) to avoid
+# leaking sensitive health data into logcat. Keep warn/error logs intact.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+}
+
 # Desktop-only transitive references never loaded on Android (AWT image
 # paths, Jackson fallback in iText-commons, Kerberos in Apache HTTP,
 # slf4j binder): silence, do not keep.

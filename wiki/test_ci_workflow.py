@@ -22,6 +22,16 @@ ROOT_BUILD_GRADLE = ROOT / "build.gradle.kts"
 APP_BUILD_GRADLE = ROOT / "app" / "build.gradle.kts"
 SNYK_POLICY_FILE = ROOT / ".snyk"
 
+SECURITY_MD = ROOT / "SECURITY.md"
+CODEOWNERS = ROOT / ".github" / "CODEOWNERS"
+DEPENDABOT = ROOT / ".github" / "dependabot.yml"
+CODEQL_WORKFLOW = ROOT / ".github" / "workflows" / "codeql.yml"
+SETTINGS_GRADLE = ROOT / "settings.gradle.kts"
+ANDROID_MANIFEST = ROOT / "app" / "src" / "main" / "AndroidManifest.xml"
+NETWORK_SECURITY_CONFIG = ROOT / "app" / "src" / "main" / "res" / "xml" / "network_security_config.xml"
+
+_SHA_PIN_RE = re.compile(r"^([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)?)@([0-9a-f]{40})$")
+
 SNYK_CLI_URL = "https://downloads.snyk.io/cli/v1.1309.1/snyk-linux"
 SNYK_CLI_SHA256 = "728976a87371c5c631bd51a2d6f7d8dfcdcb59033cb020894c2ea85acb498d15"
 
@@ -111,19 +121,31 @@ def test_ci_workflow_contract():
         all(bad not in wf for bad in ("macos-", "windows-", "android-emulator-runner", "connectedDebugAndroidTest")),
     )
 
-    # Trusted major-version action pinning
+    # Full 40-char commit SHA pinning to trusted actions
     uses_lines = re.findall(r"^\s*-?\s*uses:\s*([^\s#]+)", wf, re.MULTILINE)
-    allowed_prefixes = (
-        "actions/checkout@v4",
-        "actions/setup-java@v4",
-        "actions/upload-artifact@v4",
-        "gradle/actions/wrapper-validation@v4",
-        "gradle/actions/setup-gradle@v4",
-        "dorny/paths-filter@v3",
+    allowed_actions = {
+        "actions/checkout",
+        "actions/setup-java",
+        "actions/upload-artifact",
+        "gradle/actions/wrapper-validation",
+        "gradle/actions/setup-gradle",
+        "dorny/paths-filter",
+    }
+    parsed_uses = [_SHA_PIN_RE.match(u) for u in uses_lines]
+    check(
+        "all actions pinned to full 40-char commit SHAs of trusted actions",
+        bool(uses_lines)
+        and all(m is not None and m.group(1) in allowed_actions for m in parsed_uses),
+    )
+    checkout_blocks = re.findall(
+        r"-\s*uses:\s*actions/checkout@[0-9a-f]{40}[^\n]*\n(.*?)(?=\n\s*-\s*(?:name|uses):|\Z)",
+        wf,
+        re.DOTALL,
     )
     check(
-        "all actions pinned to trusted major versions",
-        bool(uses_lines) and all(u in allowed_prefixes for u in uses_lines),
+        "every actions/checkout sets persist-credentials: false",
+        len(checkout_blocks) == 3
+        and all("persist-credentials: false" in blk for blk in checkout_blocks),
     )
 
     # Job 1: docs-and-wiki
@@ -150,7 +172,10 @@ def test_ci_workflow_contract():
         "changes grants pull-requests: read for dorny/paths-filter",
         bool(re.search(r"permissions:\s*\n\s+contents:\s*read\s*\n\s+pull-requests:\s*read", changes_job)),
     )
-    check("changes uses dorny/paths-filter@v3", "dorny/paths-filter@v3" in changes_job)
+    check(
+        "changes uses SHA-pinned dorny/paths-filter",
+        bool(re.search(r"dorny/paths-filter@[0-9a-f]{40}", changes_job)),
+    )
     for glob in (
         "'app/**'",
         "'gradle/**'",
@@ -175,10 +200,13 @@ def test_ci_workflow_contract():
         "!failure() && !cancelled()" in android_job
         and "(github.event_name != 'pull_request' || needs.changes.outputs.android == 'true')" in android_job,
     )
-    check("android-check validates Gradle wrapper", "gradle/actions/wrapper-validation@v4" in android_job)
+    check(
+        "android-check validates Gradle wrapper",
+        bool(re.search(r"gradle/actions/wrapper-validation@[0-9a-f]{40}", android_job)),
+    )
     check(
         "android-check sets up Temurin JDK 25",
-        "actions/setup-java@v4" in android_job
+        bool(re.search(r"actions/setup-java@[0-9a-f]{40}", android_job))
         and bool(re.search(r"distribution:\s*'?temurin'?", android_job))
         and bool(re.search(r"java-version:\s*'?25'?", android_job)),
     )
@@ -187,8 +215,8 @@ def test_ci_workflow_contract():
         "cp .github/ci-gradle.properties ~/.gradle/gradle.properties" in android_job,
     )
     check(
-        "android-check configures setup-gradle@v4 read-only outside main",
-        "gradle/actions/setup-gradle@v4" in android_job
+        "android-check configures SHA-pinned setup-gradle read-only outside main",
+        bool(re.search(r"gradle/actions/setup-gradle@[0-9a-f]{40}", android_job))
         and "cache-read-only: ${{ github.ref != 'refs/heads/main' }}" in android_job,
     )
     gradlew_calls = re.findall(r"\./gradlew\s+[^\n]+", android_job)
@@ -599,6 +627,125 @@ def test_snyk_and_orchestration_contracts():
         for ep in expected_paths:
             check(f"failure artifact includes {ep}", ep in fail_block)
 
+    # Always-run ci-gate job for GitHub Rulesets
+    gate_job = _extract_job_block(wf, "ci-gate")
+    check("ci-gate job defined in ci.yml", bool(gate_job))
+    if gate_job:
+        check(
+            "ci-gate runs with if: always() and depends on docs-and-wiki, changes, android-check",
+            "if: always()" in gate_job
+            and "docs-and-wiki" in gate_job
+            and "changes" in gate_job
+            and "android-check" in gate_job,
+        )
+
+
+def test_repo_security_contracts():
+    # Governance files
+    for label, path in (
+        ("SECURITY.md", SECURITY_MD),
+        ("Docs/security-runbook.md", ROOT / "Docs" / "security-runbook.md"),
+        (".github/CODEOWNERS", CODEOWNERS),
+        (".github/dependabot.yml", DEPENDABOT),
+        (".github/workflows/codeql.yml", CODEQL_WORKFLOW),
+    ):
+        check(f"{label} exists", path.is_file())
+
+    # CodeQL workflow contract
+    if CODEQL_WORKFLOW.is_file():
+        cql = CODEQL_WORKFLOW.read_text(encoding="utf-8")
+        check("codeql.yml never uses pull_request_target", "pull_request_target" not in cql)
+        check(
+            "codeql.yml top-level permissions contents: read",
+            bool(re.search(r"^permissions:\s*\n\s+contents:\s*read\b", cql, re.MULTILINE)),
+        )
+        cql_uses = re.findall(r"^\s*-?\s*uses:\s*([^\s#]+)", cql, re.MULTILINE)
+        cql_allowed = {
+            "actions/checkout",
+            "github/codeql-action/init",
+            "github/codeql-action/analyze",
+        }
+        cql_parsed = [_SHA_PIN_RE.match(u) for u in cql_uses]
+        check(
+            "codeql.yml pins all actions to full 40-char commit SHAs of trusted actions",
+            bool(cql_uses)
+            and all(m is not None and m.group(1) in cql_allowed for m in cql_parsed),
+        )
+        cql_checkouts = re.findall(
+            r"uses:\s*actions/checkout@[0-9a-f]{40}[^\n]*\n(.*?)(?=\n\s*-\s*(?:name|uses):|\Z)",
+            cql,
+            re.DOTALL,
+        )
+        check(
+            "codeql.yml checkout sets persist-credentials: false",
+            len(cql_checkouts) == 1 and "persist-credentials: false" in cql_checkouts[0],
+        )
+
+    # Supply-chain repository scope
+    if SETTINGS_GRADLE.is_file():
+        settings = SETTINGS_GRADLE.read_text(encoding="utf-8")
+        check("settings.gradle.kts removes unconstrained jitpack.io", "jitpack.io" not in settings)
+
+    # Android manifest & network security baseline
+    if ANDROID_MANIFEST.is_file():
+        manifest = ANDROID_MANIFEST.read_text(encoding="utf-8")
+        check('AndroidManifest sets allowBackup="false"', 'android:allowBackup="false"' in manifest)
+        check(
+            'AndroidManifest sets networkSecurityConfig="@xml/network_security_config"',
+            'android:networkSecurityConfig="@xml/network_security_config"' in manifest,
+        )
+        check(
+            "AndroidManifest bounds READ_EXTERNAL_STORAGE with maxSdkVersion",
+            bool(
+                re.search(
+                    r'<uses-permission[^>]*android:name="android\.permission\.READ_EXTERNAL_STORAGE"[^>]*android:maxSdkVersion="\d+"',
+                    manifest,
+                    re.DOTALL,
+                )
+            ),
+        )
+        check(
+            "AndroidManifest bounds WRITE_EXTERNAL_STORAGE with maxSdkVersion",
+            bool(
+                re.search(
+                    r'<uses-permission[^>]*android:name="android\.permission\.WRITE_EXTERNAL_STORAGE"[^>]*android:maxSdkVersion="\d+"',
+                    manifest,
+                    re.DOTALL,
+                )
+            ),
+        )
+        check(
+            "AndroidManifest omits requestLegacyExternalStorage",
+            "requestLegacyExternalStorage" not in manifest,
+        )
+
+    if NETWORK_SECURITY_CONFIG.is_file():
+        nsc = NETWORK_SECURITY_CONFIG.read_text(encoding="utf-8")
+        check(
+            'network_security_config.xml sets cleartextTrafficPermitted="false"',
+            'cleartextTrafficPermitted="false"' in nsc,
+        )
+
+    # App Gradle build hardening
+    if APP_BUILD_GRADLE.is_file():
+        gradle = APP_BUILD_GRADLE.read_text(encoding="utf-8")
+        dist_block = re.search(r'create\("dist"\)\s*\{([^}]*)\}', gradle, re.DOTALL)
+        check(
+            "app/build.gradle.kts sets isDebuggable = false on dist",
+            bool(dist_block) and "isDebuggable = false" in dist_block.group(1),
+        )
+        rel_block = re.search(r"\brelease\s*\{((?:[^{}]|\{[^{}]*\})*)\}", gradle, re.DOTALL)
+        check(
+            "app/build.gradle.kts enables minify + shrinkResources on release",
+            bool(rel_block)
+            and "isMinifyEnabled = true" in rel_block.group(1)
+            and "isShrinkResources = true" in rel_block.group(1),
+        )
+        check(
+            "app/build.gradle.kts removes unused deprecated security-crypto dependency",
+            "androidx.security:security-crypto" not in gradle,
+        )
+
 
 def main() -> int:
     test_ci_gradle_properties()
@@ -607,6 +754,7 @@ def main() -> int:
     test_sonar_config()
     test_snyk_policy_validator()
     test_snyk_and_orchestration_contracts()
+    test_repo_security_contracts()
     print(f"\n{PASS} passed, {FAIL} failed")
     return 1 if FAIL else 0
 

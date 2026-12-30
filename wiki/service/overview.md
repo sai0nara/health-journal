@@ -2,7 +2,7 @@
 
 > What the health-journal app is, how it is laid out, and how a user-facing action flows through the MVVM layers.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-30
 
 ## What this app is
 

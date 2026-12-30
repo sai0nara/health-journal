@@ -78,19 +78,46 @@ android {
         }
     }
 
+    val signingKeystorePath = System.getenv("SIGNING_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+    val signingStorePassword = System.getenv("SIGNING_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    val signingKeyAlias = System.getenv("SIGNING_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+    val signingKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    val signingKeystoreFile = signingKeystorePath?.let { rootProject.file(it) }
+    val hasReleaseSigning = signingKeystoreFile?.isFile == true &&
+        signingStorePassword != null &&
+        signingKeyAlias != null &&
+        signingKeyPassword != null
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = signingKeystoreFile
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
-        // Slim distribution build: debug-signed, minified + resource-shrunk
+        // Slim distribution build: debug-signed, non-debuggable, minified + resource-shrunk
         // so the APK stays under Drive's virus-scan budget. Dev loop keeps
         // using unminified `debug`; upload `dist` artifacts to Drive.
         create("dist") {
             initWith(getByName("debug"))
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -300,9 +327,6 @@ dependencies {
 
     // Networking for token exchange
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-
-    // Secure Storage for Refresh Tokens
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     // Rich Text Editor
     implementation("com.mohamedrejeb.richeditor:richeditor-compose:1.0.0-rc10")
