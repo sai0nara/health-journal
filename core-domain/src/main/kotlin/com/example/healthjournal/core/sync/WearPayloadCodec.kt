@@ -37,6 +37,23 @@ object WearPayloadCodec {
 
     fun isSyncableWorkoutStatus(status: String): Boolean = status == COMPLETED_STATUS
 
+    fun readBoundedChannelBytes(
+        input: java.io.InputStream,
+        maxBytes: Int = CoreWearSyncContract.MAX_CHANNEL_BYTES
+    ): ByteArray = input.use { stream ->
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(8_192)
+        var total = 0
+        while (true) {
+            val read = stream.read(buffer)
+            if (read < 0) break
+            total += read
+            require(total <= maxBytes) { "Wearable channel stream exceeds $maxBytes bytes" }
+            out.write(buffer, 0, read)
+        }
+        out.toByteArray()
+    }
+
     fun encodeBatch(batch: WearMutationBatchDto): EncodedWearPayload =
         encodeJson(gson.toJson(batch))
 

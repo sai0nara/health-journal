@@ -51,7 +51,7 @@ class PhoneWearableListenerService : WearableListenerService() {
             val channelClient = Wearable.getChannelClient(applicationContext)
             runCatching {
                 val input = channelClient.getInputStream(channel).awaitTask()
-                val bytes = input.use { it.readBytes() }
+                val bytes = WearPayloadCodec.readBoundedChannelBytes(input)
                 channelClient.close(channel).awaitTask()
                 handleBatchBytes(channel.nodeId, bytes, gzipped = true)
             }.onFailure { err ->

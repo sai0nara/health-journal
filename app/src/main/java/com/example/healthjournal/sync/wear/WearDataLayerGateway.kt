@@ -53,7 +53,10 @@ class PlayServicesWearDataLayerGateway(context: Context) : WearDataLayerGateway 
             CapabilityClient.FILTER_REACHABLE
         ).awaitTask()
         val node = info.nodes.firstOrNull { it.isNearby } ?: info.nodes.firstOrNull()
-        node?.let { ConnectedWatchNode(it.id, it.displayName) }
+        if (node != null) return@runCatching ConnectedWatchNode(node.id, node.displayName)
+        val fallback = nodeClient.connectedNodes.awaitTask()
+            .let { list -> list.firstOrNull { it.isNearby } ?: list.firstOrNull() }
+        fallback?.let { ConnectedWatchNode(it.id, it.displayName) }
     }.getOrNull()
 
     override suspend fun findAnyPairedWatchNode(): ConnectedWatchNode? = runCatching {

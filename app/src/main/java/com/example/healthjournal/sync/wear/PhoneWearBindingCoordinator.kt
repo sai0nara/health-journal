@@ -186,6 +186,10 @@ class RoomWatchSnapshotDataSource(
                     targetDistanceM = s.targetDistanceM,
                     targetDurationMin = s.targetDurationMin,
                     calories = s.calories,
+                    meanHeartRateBpm = db.journalDao().getEntryById(
+                        profile.id,
+                        com.example.healthjournal.core.domain.CoreWorkoutDomain.linkedJournalEntryId(s.session_id)
+                    )?.heart_rate_avg,
                     notes = s.notes,
                     setMatrixJson = s.setMatrix?.takeIf { it.isNotEmpty() }?.let { converters.fromStrengthExercises(it) },
                     routineName = s.routineName,

@@ -129,7 +129,7 @@ class TodaySummaryTileService : TileService() {
 
     private fun actionChip(id: String, label: String, route: String, accentColor: Int): LayoutElementBuilders.LayoutElement =
         LayoutElementBuilders.Box.Builder()
-            .setWidth(DimensionBuilders.dp(50f))
+            .setWidth(DimensionBuilders.dp(56f))
             .setHeight(DimensionBuilders.dp(48f))
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
             .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
@@ -148,7 +148,7 @@ class TodaySummaryTileService : TileService() {
                     .setClickable(buildLaunchClickable(id, route))
                     .build()
             )
-            .addContent(text(label.take(5), 10f, accentColor, bold = true))
+            .addContent(text(label, 10f, accentColor, bold = true))
             .build()
 
     private fun buildLaunchClickable(id: String, route: String): ModifiersBuilders.Clickable {
@@ -182,6 +182,7 @@ class TodaySummaryTileService : TileService() {
         LayoutElementBuilders.Text.Builder()
             .setText(value)
             .setMaxLines(maxLines)
+            .setOverflow(LayoutElementBuilders.TEXT_OVERFLOW_ELLIPSIZE_END)
             .setFontStyle(
                 LayoutElementBuilders.FontStyle.Builder()
                     .setSize(DimensionBuilders.sp(sizeSp))

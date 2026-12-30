@@ -237,6 +237,7 @@ class OutboundMutationQueue(
     }
 
     private suspend fun mergeRemoteWater(profileId: String, remote: WearWaterRecordDto) {
+        if (store.getMutation(remote.id) != null) return
         val local = store.getWaterLog(remote.id)
         val shouldApply = local == null || CoreWearSyncContract.resolveLww(
             phoneLastModifiedMs = remote.lastModifiedMs,
@@ -250,6 +251,7 @@ class OutboundMutationQueue(
     }
 
     private suspend fun mergeRemoteJournal(profileId: String, remote: WearJournalRecordDto) {
+        if (store.getMutation(remote.entryId) != null) return
         val local = store.getJournalEntry(remote.entryId)
         val shouldApply = local == null || CoreWearSyncContract.resolveLww(
             phoneLastModifiedMs = remote.lastModifiedMs,
@@ -263,11 +265,19 @@ class OutboundMutationQueue(
     }
 
     private suspend fun mergeRemoteWorkout(profileId: String, remote: WearWorkoutSessionDto) {
+        if (store.getMutation(remote.sessionId) != null) return
         val local = store.getWorkoutSession(remote.sessionId)
         if (local != null && (local.status == "ACTIVE" || local.status == "PAUSED")) return
         val shouldApply = local == null || remote.lastModifiedMs >= local.lastModifiedMs
         if (shouldApply) {
-            store.upsertWorkoutSession(remote.toEntity(profileId))
+            val merged = remote.toEntity(profileId).let { entity ->
+                if (entity.meanHeartRateBpm == null && local?.meanHeartRateBpm != null) {
+                    entity.copy(meanHeartRateBpm = local.meanHeartRateBpm)
+                } else {
+                    entity
+                }
+            }
+            store.upsertWorkoutSession(merged)
         }
     }
 

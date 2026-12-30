@@ -33,6 +33,7 @@ package-lock.json
 *.iws
 *.ipr
 out/
+bin/
 
 # Android Studio/IntelliJ IDEA project specific files
 .idea/workspace.xml

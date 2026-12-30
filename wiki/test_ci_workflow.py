@@ -227,6 +227,7 @@ def test_ci_workflow_contract():
         and ":app:testDebugUnitTest" in gradlew_calls[0]
         and ":app:jacocoDebugUnitTestReport" in gradlew_calls[0]
         and ":app:assembleDist" in gradlew_calls[0]
+        and ":wear:assembleDist" in gradlew_calls[0]
         and "-PincludeTimestamp=" in gradlew_calls[0]
         and "--continue" in gradlew_calls[0],
     )

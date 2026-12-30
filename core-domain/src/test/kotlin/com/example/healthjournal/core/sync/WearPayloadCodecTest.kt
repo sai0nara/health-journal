@@ -189,4 +189,17 @@ class WearPayloadCodecTest {
         val ack = WearBatchAckDto("b-1", watchBindingEpoch = 3L, acceptedCount = 2, acknowledgedAtMs = 600L)
         assertEquals(ack, WearPayloadCodec.decodeAck(WearPayloadCodec.encodeAck(ack)))
     }
+
+    @Test
+    fun readBoundedChannelBytes_readsWithinLimitAndRejectsOversizeStream() {
+        val okBytes = ByteArray(1_024) { (it % 127).toByte() }
+        val read = WearPayloadCodec.readBoundedChannelBytes(okBytes.inputStream(), maxBytes = 1_024)
+        assertEquals(okBytes.toList(), read.toList())
+
+        val tooBig = ByteArray(1_025) { 1 }
+        val failed = runCatching {
+            WearPayloadCodec.readBoundedChannelBytes(tooBig.inputStream(), maxBytes = 1_024)
+        }.exceptionOrNull()
+        assertTrue(failed is IllegalArgumentException)
+    }
 }

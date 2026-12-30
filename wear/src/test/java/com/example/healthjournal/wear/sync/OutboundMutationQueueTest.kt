@@ -315,4 +315,80 @@ class OutboundMutationQueueTest {
         assertEquals(1, store.getQueueCount())
         assertEquals(null, store.getMutation("w-retry")?.inFlightBatchId)
     }
+
+    @Test
+    fun applySnapshot_protectsQueuedMutationsAndPreservesLocalWorkoutMeanHeartRate() = runTest {
+        val store = FakeWearQueuePersistence()
+        val queue = OutboundMutationQueue(store)
+        queue.getOrInitBindingState()
+
+        // Local unacknowledged water, journal, and workout entries
+        store.upsertWaterLog(WearWaterLogEntity("w-q", "self", "2026-12-30", 100L, 100L, 500, null, lastModifiedMs = 100L))
+        queue.enqueue(water("w-q", WearMutationOperation.UPSERT, lm = 100L))
+
+        store.upsertJournalEntry(
+            WearJournalEntryEntity("j-q", "self", 100L, 100L, "Local draft"),
+            tags = listOf("doctor")
+        )
+        queue.enqueue(
+            WearMutationEnvelopeDto(
+                entityType = WearEntityType.JOURNAL_ENTRY,
+                entityUuid = "j-q",
+                operation = WearMutationOperation.UPSERT,
+                clientLastModifiedMs = 100L,
+                journal = com.example.healthjournal.core.sync.WearJournalRecordDto("j-q", 100L, 100L, "Local draft", tags = listOf("doctor"))
+            )
+        )
+
+        store.upsertWorkoutSession(
+            WearWorkoutSessionEntity(
+                sessionId = "wo-hr",
+                profileId = "self",
+                type = "FITNESS",
+                status = "COMPLETED",
+                startTimestampMs = 100L,
+                endTimestampMs = 200L,
+                elapsedSeconds = 100L,
+                meanHeartRateBpm = 142,
+                lastModifiedMs = 200L
+            )
+        )
+
+        assertTrue(
+            queue.applySnapshot(
+                WearProfileSnapshotDto(
+                    snapshotId = "s-merge",
+                    profileId = "self",
+                    profileName = "Me",
+                    watchBindingEpoch = 1L,
+                    unitSystem = CoreUnitSystem.METRIC,
+                    dailyWaterTargetMl = 2_000,
+                    weeklyWorkoutTarget = 4,
+                    generatedAtMs = 999L,
+                    recentWaterLogs = listOf(
+                        WearWaterRecordDto("w-q", "2026-12-30", 100L, 100L, 100, null, lastModifiedMs = 999L)
+                    ),
+                    recentJournalEntries = listOf(
+                        com.example.healthjournal.core.sync.WearJournalRecordDto("j-q", 100L, 999L, "Stale phone text")
+                    ),
+                    completedWorkouts = listOf(
+                        WearWorkoutSessionDto(
+                            sessionId = "wo-hr",
+                            type = "FITNESS",
+                            status = "COMPLETED",
+                            startTimestampMs = 100L,
+                            endTimestampMs = 200L,
+                            elapsedSeconds = 100L,
+                            meanHeartRateBpm = null,
+                            lastModifiedMs = 200L
+                        )
+                    )
+                )
+            )
+        )
+
+        assertEquals(500, store.waters["w-q"]?.amountMl)
+        assertEquals("Local draft", store.journals["j-q"]?.first?.description)
+        assertEquals(142, store.workouts["wo-hr"]?.meanHeartRateBpm)
+    }
 }
