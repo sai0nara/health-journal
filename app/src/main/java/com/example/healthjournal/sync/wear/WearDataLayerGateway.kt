@@ -35,7 +35,19 @@ class PlayServicesWearDataLayerGateway(context: Context) : WearDataLayerGateway 
     private val dataClient = Wearable.getDataClient(appContext)
     private val channelClient = Wearable.getChannelClient(appContext)
 
+    @Volatile
+    private var capabilityAdvertised = false
+
+    private suspend fun ensureLocalCapabilityAdvertised() {
+        if (capabilityAdvertised) return
+        runCatching {
+            capabilityClient.addLocalCapability(WearSyncPaths.PHONE_SYNC_CAPABILITY).awaitTask()
+            capabilityAdvertised = true
+        }
+    }
+
     override suspend fun findConnectedWatchNode(): ConnectedWatchNode? = runCatching {
+        ensureLocalCapabilityAdvertised()
         val info = capabilityClient.getCapability(
             WearSyncPaths.WEAR_COMPANION_CAPABILITY,
             CapabilityClient.FILTER_REACHABLE

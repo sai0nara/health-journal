@@ -103,6 +103,13 @@ class AppVersioningContractTest {
             "Expected VERSION_MAJOR bound 0..99 in app/build.gradle.kts",
             script.contains("readRequiredVersionComponent(\"VERSION_MAJOR\", 0..99)")
         )
+        val keepXml = java.io.File(resolveProjectRootDir(), "app/src/main/res/raw/keep.xml")
+        assertTrue("Expected app/src/main/res/raw/keep.xml to preserve Wear capabilities under R8", keepXml.isFile)
+        assertTrue(keepXml.readText().contains("@array/android_wear_capabilities"))
+
+        val proguard = java.io.File(resolveProjectRootDir(), "app/proguard-rules.pro").readText()
+        assertTrue("Expected R8 keep for :core-domain sync DTOs", proguard.contains("com.example.healthjournal.core.sync.**"))
+        assertTrue("Expected R8 keep for :core-domain models", proguard.contains("com.example.healthjournal.core.domain.**"))
         assertTrue(
             "Expected output.outputFileName pattern app-\${variant.name}-v\$apkVersionName-\$apkBuildTimestamp.apk",
             script.contains("output.outputFileName.set(\"app-\${variant.name}-v\$apkVersionName-\$apkBuildTimestamp.apk\")")

@@ -91,7 +91,9 @@ class PhoneWatchEndToEndSyncTest {
 
         val setMatrix = CoreWorkoutDomain.buildStrengthMatrixFromPreset(
             listOf(CorePresetExercise("bench", "Bench Press", targetSets = 2, defaultReps = 8, defaultWeightKg = 60.0, restSeconds = 60))
-        ) { ex, idx -> "$ex-$idx" }
+        ) { ex, idx -> "$ex-$idx" }.map { ex ->
+            ex.copy(sets = ex.sets.map { it.copy(completed = true) })
+        }
 
         val outboundBatch = WearMutationBatchDto(
             batchId = "batch-e2e-1",
@@ -210,6 +212,11 @@ class PhoneWatchEndToEndSyncTest {
         assertNotNull(linked)
         assertEquals(138, linked!!.first.heart_rate_avg)
         assertEquals(listOf("exercises"), linked.second)
+        val desc = linked.first.description
+        assertTrue("Expected routine name in description: $desc", desc.contains("Upper A"))
+        assertTrue("Expected warm-up line in description: $desc", desc.contains("Warm-up: Mobility · 3 min · Completed"))
+        assertTrue("Expected exercise & dual-unit weight/reps in description: $desc", desc.contains("Bench Press: 2 sets · Set 1 60 kg (132.3 lb) × 8, Set 2 60 kg (132.3 lb) × 8"))
+        assertTrue("Expected tonnage line in description: $desc", desc.contains("Tonnage: 960 kg (2116.4 lb)"))
 
         assertEquals(1, hcSource.written.size)
         assertEquals("hj_workout_sess-e2e-99", hcSource.written.single().clientRecordId)

@@ -385,6 +385,7 @@ class SyncWorker(appContext: Context, workerParams: WorkerParameters) :
             }
 
             Log.d("SyncWorker", "Bidirectional sync completed successfully.")
+            runCatching { watchCoordinator.pushCurrentSnapshot() }
             return Result.success()
         } catch (e: Throwable) {
             Log.e("SyncWorker", "Sync FATAL failure!", e)

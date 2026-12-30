@@ -2,7 +2,7 @@
 
 > The Google Drive synchronization engine: a WorkManager worker plus the Drive REST client wrapper, built on the same Room database.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-30
 
 ## What lives here
 

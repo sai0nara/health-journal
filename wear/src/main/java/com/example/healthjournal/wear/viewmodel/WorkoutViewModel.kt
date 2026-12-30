@@ -24,6 +24,15 @@ class WorkoutViewModel(
     private val _uiState = MutableStateFlow(WorkoutRunnerState())
     val uiState: StateFlow<WorkoutRunnerState> = _uiState.asStateFlow()
 
+    suspend fun observePresets() {
+        repository.observeAvailablePresetsAndUnits().collect { (unit, presets) ->
+            _uiState.value = _uiState.value.copy(
+                unitSystem = unit,
+                availablePresets = presets
+            )
+        }
+    }
+
     suspend fun loadInitialState() {
         val loaded = repository.loadInitialRunnerState()
         _uiState.value = loaded

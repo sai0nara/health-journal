@@ -228,10 +228,10 @@ class OutboundMutationQueue(
                     lastPhoneSyncAtMs = snapshot.generatedAtMs
                 )
             )
-            store.replacePresets(snapshot.presets.map { it.toEntity(snapshot.profileId) })
-            snapshot.recentWaterLogs.forEach { remote -> mergeRemoteWater(snapshot.profileId, remote) }
-            snapshot.recentJournalEntries.forEach { remote -> mergeRemoteJournal(snapshot.profileId, remote) }
-            snapshot.completedWorkouts.forEach { remote -> mergeRemoteWorkout(snapshot.profileId, remote) }
+            store.replacePresets(snapshot.presets.orEmpty().map { it.toEntity(snapshot.profileId) })
+            snapshot.recentWaterLogs.orEmpty().forEach { remote -> mergeRemoteWater(snapshot.profileId, remote) }
+            snapshot.recentJournalEntries.orEmpty().forEach { remote -> mergeRemoteJournal(snapshot.profileId, remote) }
+            snapshot.completedWorkouts.orEmpty().forEach { remote -> mergeRemoteWorkout(snapshot.profileId, remote) }
             true
         }
     }

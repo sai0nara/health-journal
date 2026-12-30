@@ -1,10 +1,13 @@
 package com.example.healthjournal.wear.sync
 
+import com.example.healthjournal.core.domain.CoreUnitSystem
 import com.example.healthjournal.core.sync.EncodedWearPayload
 import com.example.healthjournal.core.sync.WearBatchAckDto
 import com.example.healthjournal.core.sync.WearEntityType
 import com.example.healthjournal.core.sync.WearMutationEnvelopeDto
 import com.example.healthjournal.core.sync.WearMutationOperation
+import com.example.healthjournal.core.sync.WearPayloadCodec
+import com.example.healthjournal.core.sync.WearProfileSnapshotDto
 import com.example.healthjournal.core.sync.WearWaterRecordDto
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -16,9 +19,13 @@ private class FakeWearDataLayerClient(
     var paired: Boolean = true,
     var reachable: PhoneNodeInfo? = PhoneNodeInfo("phone-1", "Phone"),
     var sendResult: Boolean = true,
-    var onSend: (suspend (EncodedWearPayload.Ready) -> Unit)? = null
+    var onSend: (suspend (EncodedWearPayload.Ready) -> Unit)? = null,
+    var cachedSnapshot: Pair<ByteArray, Boolean>? = null
 ) : WearDataLayerClient {
     var syncRequests = 0
+    var advertisedCount = 0
+    override suspend fun advertiseLocalCapability() { advertisedCount++ }
+    override suspend fun pullCachedSnapshotPayload(): Pair<ByteArray, Boolean>? = cachedSnapshot
     override suspend fun hasAnyPairedPhoneNode(): Boolean = paired
     override suspend fun findReachablePhoneNode(): PhoneNodeInfo? = reachable
     override suspend fun sendBatchPayload(nodeId: String, payload: EncodedWearPayload.Ready): Boolean {
@@ -141,6 +148,46 @@ class WearSyncEngineTest {
         assertEquals(0, store.getQueueCount())
         assertEquals(0, WearSyncEngine.pendingAckCountForTest())
         assertEquals(WatchConnectionState.CONNECTED, engine.connectionState.value)
+    }
+
+    @Test
+    fun refreshReachability_hydratesCachedSnapshotRequestsSyncWhenEmptyAndMarksLiveTraffic() = runTest {
+        val store = FakeWearQueuePersistence()
+        val queue = OutboundMutationQueue(store)
+        val snapshot = WearProfileSnapshotDto(
+            snapshotId = "snap-1",
+            profileId = "self",
+            profileName = "Alex",
+            watchBindingEpoch = 2L,
+            unitSystem = CoreUnitSystem.METRIC,
+            dailyWaterTargetMl = 2_400,
+            weeklyWorkoutTarget = 5,
+            generatedAtMs = 12_345L
+        )
+        val encoded = WearPayloadCodec.encodeSnapshot(snapshot) as EncodedWearPayload.Ready
+        val client = FakeWearDataLayerClient(
+            paired = true,
+            reachable = PhoneNodeInfo("p1", "Phone"),
+            cachedSnapshot = encoded.bytes to encoded.gzipped
+        )
+        val engine = WearSyncEngine(queue, client)
+
+        assertEquals(WatchConnectionState.CONNECTED, engine.refreshReachability())
+        assertEquals(1, client.advertisedCount)
+        assertEquals(12_345L, store.getBindingState()?.lastPhoneSyncAtMs)
+        assertEquals("Alex", store.getBindingState()?.boundProfileName)
+        assertEquals(0, client.syncRequests)
+
+        // Fresh store without cached snapshot sends initial sync request when phone is reachable.
+        val emptyStore = FakeWearQueuePersistence()
+        val emptyClient = FakeWearDataLayerClient(paired = true, reachable = PhoneNodeInfo("p1", "Phone"))
+        val emptyEngine = WearSyncEngine(OutboundMutationQueue(emptyStore), emptyClient)
+        assertEquals(WatchConnectionState.CONNECTED, emptyEngine.refreshReachability())
+        assertEquals(1, emptyClient.syncRequests)
+
+        WearSyncEngine.processConnectionState.value = WatchConnectionState.OFFLINE
+        WearSyncEngine.markPhoneTrafficConfirmed()
+        assertEquals(WatchConnectionState.CONNECTED, WearSyncEngine.processConnectionState.value)
     }
 
     @Test

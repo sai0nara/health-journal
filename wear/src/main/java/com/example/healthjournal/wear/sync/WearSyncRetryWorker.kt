@@ -23,7 +23,11 @@ class WearSyncRetryWorker(appContext: Context, workerParams: WorkerParameters) :
     override suspend fun doWork(): Result {
         val db = WearDatabase.getDatabase(applicationContext)
         val queue = OutboundMutationQueue(RoomWearQueuePersistence(db))
-        val engine = WearSyncEngine(queue, PlayServicesWearDataLayerClient(applicationContext))
+        val engine = WearSyncEngine(
+            queue = queue,
+            client = PlayServicesWearDataLayerClient(applicationContext),
+            _connectionState = WearSyncEngine.processConnectionState
+        )
         return when (engine.flushPending()) {
             is SyncFlushOutcome.Synced, SyncFlushOutcome.CacheResetRequired -> Result.success()
             SyncFlushOutcome.Unpaired -> Result.success()

@@ -38,14 +38,27 @@ class WearSyncEngine(
     private val client: WearDataLayerClient,
     private val ackTimeoutMs: Long = CoreWearSyncContract.ACK_TIMEOUT_MS,
     private val nowMs: () -> Long = System::currentTimeMillis,
-    private val batchIdGenerator: () -> String = { UUID.randomUUID().toString() }
+    private val batchIdGenerator: () -> String = { UUID.randomUUID().toString() },
+    private val _connectionState: MutableStateFlow<WatchConnectionState> =
+        MutableStateFlow(WatchConnectionState.OFFLINE)
 ) {
-    private val _connectionState = MutableStateFlow(WatchConnectionState.OFFLINE)
     val connectionState: StateFlow<WatchConnectionState> = _connectionState.asStateFlow()
 
     private var attemptCount = 0
 
+    /** Pulls a pre-existing DataClient snapshot if Room has never synced from the phone yet. */
+    suspend fun hydrateCachedSnapshotIfNeeded(): Boolean {
+        if (queue.getOrInitBindingState().lastPhoneSyncAtMs != null) return false
+        val (bytes, gzipped) = client.pullCachedSnapshotPayload() ?: return false
+        return runCatching {
+            val snapshot = WearPayloadCodec.decodeSnapshot(bytes, gzipped)
+            queue.applySnapshot(snapshot)
+        }.getOrDefault(false)
+    }
+
     suspend fun refreshReachability(): WatchConnectionState {
+        client.advertiseLocalCapability()
+        hydrateCachedSnapshotIfNeeded()
         val reachable = client.findReachablePhoneNode()
         val next = when {
             reachable != null -> WatchConnectionState.CONNECTED
@@ -53,6 +66,9 @@ class WearSyncEngine(
             else -> WatchConnectionState.UNPAIRED
         }
         _connectionState.value = next
+        if (reachable != null && queue.getOrInitBindingState().lastPhoneSyncAtMs == null) {
+            client.sendSyncRequest(reachable.id)
+        }
         return next
     }
 
@@ -151,6 +167,15 @@ class WearSyncEngine(
 
     companion object {
         private val pendingAcks = ConcurrentHashMap<String, CompletableDeferred<WearBatchAckDto>>()
+
+        /** Process-wide live state shared across Activity, RetryWorker, and ListenerService. */
+        val processConnectionState: MutableStateFlow<WatchConnectionState> =
+            MutableStateFlow(WatchConnectionState.OFFLINE)
+
+        /** Marks connection live when inbound phone traffic arrives via WearableListenerService. */
+        fun markPhoneTrafficConfirmed() {
+            processConnectionState.value = WatchConnectionState.CONNECTED
+        }
 
         /** Wakes any in-flight `flushPending()` across Activity, Worker, and Listener instances. */
         fun completePendingAck(ack: WearBatchAckDto): Boolean =

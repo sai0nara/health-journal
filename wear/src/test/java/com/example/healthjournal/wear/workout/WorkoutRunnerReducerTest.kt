@@ -154,4 +154,50 @@ class WorkoutRunnerReducerTest {
         val _gsonCheck = Gson().toJson(samplePreset)
         assertTrue(_gsonCheck.contains("Bench Press"))
     }
+
+    @Test
+    fun finishDuringWarmupAndBodyweightSet_populateRichSummaryAndMarkWarmupSkipped() {
+        val bwPreset = WorkoutPresetOption(
+            id = "p-bw",
+            name = "Core Flow",
+            exercises = listOf(
+                CorePresetExercise("pushup", "Push-ups", targetSets = 2, defaultReps = 12, defaultWeightKg = 0.0, restSeconds = 0),
+                CorePresetExercise("bench", "Bench Press", targetSets = 2, defaultReps = 8, defaultWeightKg = 50.0, restSeconds = 0)
+            ),
+            warmupName = "Elipse",
+            warmupDurationSeconds = 300
+        )
+        val started = WorkoutRunnerReducer.reduce(
+            WorkoutRunnerState(),
+            WorkoutRunnerIntent.SelectPreset(bwPreset),
+            nowMs = 1_000L,
+            newSessionId = { "wo-bw" }
+        ).state
+        assertEquals(WorkoutRunnerStage.WARMUP, started.stage)
+
+        // Finish directly during warm-up -> outcome becomes SKIPPED and summary carries all exercises
+        val earlyFinish = WorkoutRunnerReducer.reduce(started, WorkoutRunnerIntent.FinishWorkout, 56_000L, { "unused" }).state
+        assertEquals(CoreWarmupOutcome.SKIPPED, earlyFinish.warmupOutcome)
+        val earlySummary = earlyFinish.summary!!
+        assertEquals("Core Flow", earlySummary.label)
+        assertEquals(4, earlySummary.totalPlannedSets)
+        assertEquals(0, earlySummary.completedSets)
+        assertEquals(0.0, earlySummary.tonnageKg, 0.01)
+        assertEquals(CoreWarmupOutcome.SKIPPED, earlySummary.warmupOutcome)
+        assertEquals(2, earlySummary.exercises.size)
+
+        // Skip warm-up and complete 0 kg bodyweight sets + 1 weighted set
+        val afterSkip = WorkoutRunnerReducer.reduce(started, WorkoutRunnerIntent.SkipWarmup, 2_000L, { "unused" }).state
+        val bw1 = WorkoutRunnerReducer.reduce(afterSkip, WorkoutRunnerIntent.CompleteCurrentSet, 3_000L, { "unused" }).state
+        assertEquals(1, bw1.completedSetsCount)
+        val bw2 = WorkoutRunnerReducer.reduce(bw1, WorkoutRunnerIntent.CompleteCurrentSet, 4_000L, { "unused" }).state
+        assertEquals(2, bw2.completedSetsCount)
+        val w1 = WorkoutRunnerReducer.reduce(bw2, WorkoutRunnerIntent.CompleteCurrentSet, 5_000L, { "unused" }).state
+        val done = WorkoutRunnerReducer.reduce(w1, WorkoutRunnerIntent.FinishWorkout, 6_000L, { "unused" }).state
+        val summary = done.summary!!
+        assertEquals(3, summary.completedSets)
+        assertEquals(4, summary.totalPlannedSets)
+        assertEquals(400.0, summary.tonnageKg, 0.01)
+        assertEquals("Elipse", summary.warmupName)
+    }
 }

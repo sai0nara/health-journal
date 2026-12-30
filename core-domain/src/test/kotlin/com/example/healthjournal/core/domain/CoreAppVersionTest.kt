@@ -112,6 +112,15 @@ class CoreAppVersionTest {
             "wear-debug-v1.2-20261224-1100.apk",
             CoreAppVersion.formatWearApkFileName("debug", 1, 2, 0, "20261224-1100")
         )
+        assertEquals(
+            "v1.2-20261230-1111",
+            CoreAppVersion.formatApkBuildLabel(1, 2, 0, "20261230-1111")
+        )
+        assertEquals(
+            "v1.2.5-20261230-1111",
+            CoreAppVersion.formatApkBuildLabel(1, 2, 5, "20261230-1111")
+        )
+        assertTrue(runCatching { CoreAppVersion.formatApkBuildLabel(1, 2, 0, "dev") }.isFailure)
         assertTrue(runCatching { CoreAppVersion.formatApkFileName(" ", 1, 2, 0, "20261224-1100") }.isFailure)
         assertTrue(runCatching { CoreAppVersion.formatWearApkFileName("dist", 1, 2, 0, "dev") }.isFailure)
     }

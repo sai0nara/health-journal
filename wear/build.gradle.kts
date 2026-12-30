@@ -49,6 +49,7 @@ val apkVersionName = if (versionPatch == 0) {
 val apkBuildTimestamp: String = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).apply {
     timeZone = TimeZone.getTimeZone("UTC")
 }.format(Date())
+val apkBuildLabel = "v$apkVersionName-$apkBuildTimestamp"
 val includeBuildTimestamp = (project.findProperty("includeTimestamp") as? String) == "true"
 val resolvedBuildTimestamp: String = if (includeBuildTimestamp) {
     apkBuildTimestamp
@@ -68,6 +69,7 @@ android {
         versionName = resolvedVersionName
 
         buildConfigField("String", "BUILD_TIMESTAMP", "\"$resolvedBuildTimestamp\"")
+        buildConfigField("String", "APK_BUILD_LABEL", "\"$apkBuildLabel\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -152,7 +154,7 @@ android {
 androidComponents {
     onVariants { variant ->
         variant.outputs.forEach { output ->
-            output.outputFileName.set("wear-${variant.name}-v$apkVersionName-$apkBuildTimestamp.apk")
+            output.outputFileName.set("wear-${variant.name}-$apkBuildLabel.apk")
         }
     }
 }

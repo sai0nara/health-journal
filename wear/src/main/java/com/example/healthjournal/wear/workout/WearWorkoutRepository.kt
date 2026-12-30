@@ -19,9 +19,13 @@ import com.example.healthjournal.wear.data.local.WearWorkoutSessionEntity
 import com.example.healthjournal.wear.sync.EnqueueResult
 import com.example.healthjournal.wear.sync.OutboundMutationQueue
 import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 
 interface WearWorkoutStore {
+    fun observeBindingState(): Flow<WearBindingStateEntity?>
+    fun observePresets(): Flow<List<WearWorkoutPresetEntity>>
     suspend fun getBindingState(): WearBindingStateEntity?
     suspend fun getPresets(profileId: String): List<WearWorkoutPresetEntity>
     suspend fun getUnfinishedSession(profileId: String): WearWorkoutSessionEntity?
@@ -32,6 +36,8 @@ interface WearWorkoutStore {
 
 class RoomWearWorkoutStore(private val db: WearDatabase) : WearWorkoutStore {
     private val cache = db.wearCacheDao()
+    override fun observeBindingState(): Flow<WearBindingStateEntity?> = cache.observeBindingState()
+    override fun observePresets(): Flow<List<WearWorkoutPresetEntity>> = cache.observePresets()
     override suspend fun getBindingState(): WearBindingStateEntity? = cache.getBindingState()
     override suspend fun getPresets(profileId: String): List<WearWorkoutPresetEntity> = cache.getAllPresets(profileId)
     override suspend fun getUnfinishedSession(profileId: String): WearWorkoutSessionEntity? =
@@ -57,9 +63,24 @@ class InMemoryWearWorkoutStore(
     )
 ) : WearWorkoutStore {
     val presets = mutableListOf<WearWorkoutPresetEntity>()
+    val bindingFlow = MutableStateFlow<WearBindingStateEntity?>(binding)
+    val presetsFlow = MutableStateFlow<List<WearWorkoutPresetEntity>>(emptyList())
     val sessions = linkedMapOf<String, WearWorkoutSessionEntity>()
     val journals = linkedMapOf<String, Pair<WearJournalEntryEntity, List<String>>>()
 
+    fun emitBinding(next: WearBindingStateEntity?) {
+        binding = next
+        bindingFlow.value = next
+    }
+
+    fun emitPresets(next: List<WearWorkoutPresetEntity>) {
+        presets.clear()
+        presets.addAll(next)
+        presetsFlow.value = next
+    }
+
+    override fun observeBindingState(): Flow<WearBindingStateEntity?> = bindingFlow
+    override fun observePresets(): Flow<List<WearWorkoutPresetEntity>> = presetsFlow
     override suspend fun getBindingState(): WearBindingStateEntity? = binding
     override suspend fun getPresets(profileId: String): List<WearWorkoutPresetEntity> =
         presets.filter { it.profileId == profileId }
@@ -84,22 +105,22 @@ class WearWorkoutRepository(
     private val nowMs: () -> Long = System::currentTimeMillis,
     private val gson: Gson = Gson()
 ) {
+    fun observeAvailablePresetsAndUnits(): Flow<Pair<CoreUnitSystem, List<WorkoutPresetOption>>> =
+        combine(store.observeBindingState(), store.observePresets()) { binding, presetEntities ->
+            val unit = binding?.unitSystem
+                ?.let { runCatching { CoreUnitSystem.valueOf(it) }.getOrNull() }
+                ?: CoreUnitSystem.METRIC
+            val profileId = binding?.boundProfileId ?: OutboundMutationQueue.DEFAULT_PROFILE_ID
+            val options = presetEntities
+                .filter { it.profileId == profileId }
+                .map { it.toPresetOption() }
+            unit to options
+        }
+
     suspend fun loadInitialRunnerState(): WorkoutRunnerState {
         val binding = queue.getOrInitBindingState()
         val unit = runCatching { CoreUnitSystem.valueOf(binding.unitSystem) }.getOrDefault(CoreUnitSystem.METRIC)
-        val presets = store.getPresets(binding.boundProfileId).map { entity ->
-            val type = object : TypeToken<List<CorePresetExercise>>() {}.type
-            val exList: List<CorePresetExercise> = runCatching {
-                gson.fromJson<List<CorePresetExercise>>(entity.exercisesJson, type)
-            }.getOrNull().orEmpty()
-            WorkoutPresetOption(
-                id = entity.id,
-                name = entity.name,
-                exercises = exList,
-                warmupName = entity.warmupName,
-                warmupDurationSeconds = entity.warmupDurationSeconds
-            )
-        }
+        val presets = store.getPresets(binding.boundProfileId).map { it.toPresetOption() }
         val unfinished = store.getUnfinishedSession(binding.boundProfileId)
             ?: return WorkoutRunnerState(
                 stage = WorkoutRunnerStage.PICKER,
@@ -176,7 +197,17 @@ class WearWorkoutRepository(
 
         store.upsertSession(completedEntity)
         val linkedEntryId = CoreWorkoutDomain.linkedJournalEntryId(summary.sessionId)
-        val desc = "${summary.label} — ${CoreWorkoutDomain.formatSummaryLine(summary.durationMinutes, summary.caloriesKcal)}"
+        val desc = CoreWorkoutDomain.formatWorkoutJournalDescription(
+            type = completedEntity.type,
+            elapsedSeconds = completedEntity.elapsedSeconds,
+            caloriesKcal = summary.caloriesKcal,
+            routineName = completedEntity.routineName,
+            warmupName = completedEntity.warmupName,
+            warmupDurationSeconds = completedEntity.warmupDurationSeconds,
+            warmupOutcome = completedEntity.warmupOutcome,
+            exercises = state.exercises,
+            notes = completedEntity.notes
+        )
         val linkedJournal = WearJournalEntryEntity(
             entryId = linkedEntryId,
             profileId = binding.boundProfileId,
@@ -190,14 +221,26 @@ class WearWorkoutRepository(
         return enqueueResult
     }
 
+    private fun WearWorkoutPresetEntity.toPresetOption(): WorkoutPresetOption {
+        val exList: List<CorePresetExercise> = runCatching {
+            gson.fromJson(exercisesJson, Array<CorePresetExercise>::class.java)?.toList()
+        }.getOrNull().orEmpty()
+        return WorkoutPresetOption(
+            id = id,
+            name = name,
+            exercises = exList,
+            warmupName = warmupName,
+            warmupDurationSeconds = warmupDurationSeconds
+        )
+    }
+
     private fun rehydrate(
         entity: WearWorkoutSessionEntity,
         unit: CoreUnitSystem,
         presets: List<WorkoutPresetOption>
     ): WorkoutRunnerState {
-        val type = object : TypeToken<List<CoreStrengthExercise>>() {}.type
         val exercises: List<CoreStrengthExercise> = entity.setMatrixJson?.let { raw ->
-            runCatching { gson.fromJson<List<CoreStrengthExercise>>(raw, type) }.getOrNull()
+            runCatching { gson.fromJson(raw, Array<CoreStrengthExercise>::class.java)?.toList() }.getOrNull()
         }.orEmpty()
         val (exIdx, setIdx) = WorkoutRunnerReducer.findNextUncompletedSet(exercises) ?: (0 to 0)
         val currentSet = exercises.getOrNull(exIdx)?.sets?.getOrNull(setIdx)

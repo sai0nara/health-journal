@@ -18,6 +18,14 @@
     <string name="wear_nav_water">Вода</string>
     <string name="wear_nav_vitals">Показатели</string>
     <string name="wear_nav_note">Заметка</string>
+    <string name="wear_nav_about">О приложении</string>
+    <string name="wear_home_version_footer">%1$s</string>
+    <string name="wear_about_title">О приложении</string>
+    <string name="wear_about_apk_build">Сборка: %1$s</string>
+    <string name="wear_about_version">Версия: %1$s</string>
+    <string name="wear_about_build_info">Код: %1$d · Сборка: %2$s</string>
+    <string name="wear_about_build_type">Тип сборки: %1$s</string>
+    <string name="wear_about_close">Закрыть</string>
     <string name="wear_workouts_coming_next">Тренировки на следующем этапе</string>
     <string name="wear_workouts_title">Тренировки</string>
     <string name="wear_workouts_no_routines">Программы не синхронизированы</string>
@@ -40,6 +48,10 @@
     <string name="wear_workout_summary_title">Тренировка завершена</string>
     <string name="wear_workout_summary_stats">%1$d мин · %2$d подх. · %3$d ккал</string>
     <string name="wear_workout_summary_avg_hr">Ср. пульс: %1$d уд/мин</string>
+    <string name="wear_workout_summary_tonnage_metric">Тоннаж: %1$s кг</string>
+    <string name="wear_workout_summary_tonnage_imperial">Тоннаж: %1$s lb</string>
+    <string name="wear_workout_summary_warmup_completed">Разминка: %1$s · Выполнена</string>
+    <string name="wear_workout_summary_warmup_skipped">Разминка: %1$s · Пропущена</string>
     <string name="wear_workout_ongoing_title">Активная тренировка</string>
     <string name="wear_workout_ongoing_channel">Статус тренировки</string>
     <string name="wear_workout_weight_dec_cd">Уменьшить вес</string>
@@ -76,6 +88,7 @@
     <string name="wear_vital_log_hr">Записать пульс</string>
     <string name="wear_vital_next">Далее</string>
     <string name="wear_vital_save">Сохранить</string>
+    <string name="wear_vital_cancel">Отмена</string>
     <string name="wear_vital_saved">Сохранено</string>
     <string name="wear_vital_step_toggle">Шаг: ±%1$s</string>
     <string name="wear_vital_dec_cd">Уменьшить значение</string>
@@ -90,6 +103,8 @@
     <string name="wear_note_counter">%1$d / 2000</string>
     <string name="wear_note_max_error">Максимум 2000 символов</string>
     <string name="wear_note_unavailable">Голосовой ввод недоступен — используйте клавиатуру</string>
+    <string name="wear_note_keyboard_done">Далее</string>
+    <string name="wear_note_cancel">Отмена</string>
     <string name="wear_note_save">Сохранить</string>
     <string name="wear_note_saved">Заметка сохранена</string>
     <string name="wear_tag_illness">Болезнь</string>

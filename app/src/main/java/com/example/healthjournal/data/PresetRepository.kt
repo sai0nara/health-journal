@@ -16,7 +16,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 @OptIn(ExperimentalCoroutinesApi::class)
 class PresetRepository(
     private val dao: WorkoutPresetDao,
-    private val activeProfile: ActiveProfileProvider
+    private val activeProfile: ActiveProfileProvider,
+    private val onPresetsChanged: (suspend () -> Unit)? = null
 ) {
 
     fun currentProfileId(): String = activeProfile.currentProfileId()
@@ -42,6 +43,7 @@ class PresetRepository(
                 lastModified = System.currentTimeMillis()
             )
         )
+        onPresetsChanged?.invoke()
     }
 
     /**
@@ -52,6 +54,7 @@ class PresetRepository(
         val profileId = currentProfileId()
         dao.insertDeletedEntry(DeletedEntry(presetId, profileId = profileId))
         dao.deletePresetById(profileId, presetId)
+        onPresetsChanged?.invoke()
     }
 
     suspend fun getAllPresets(profileId: String): List<WorkoutPreset> =

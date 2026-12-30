@@ -2,7 +2,7 @@
 
 > The JVM test stack under `app/src/test` — fast, framework-level tests that run without a device.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-30
 
 ## What this stack is
 

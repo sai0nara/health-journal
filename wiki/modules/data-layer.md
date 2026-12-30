@@ -2,7 +2,7 @@
 
 > The Room persistence layer: entities, DAOs, converters, and the repositories that own local reads and writes.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-30
 
 ## What lives here
 

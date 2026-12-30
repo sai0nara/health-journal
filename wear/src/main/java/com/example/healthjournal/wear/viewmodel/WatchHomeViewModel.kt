@@ -25,7 +25,7 @@ data class WatchHomeUiState(
     val availability: WatchHomeAvailability = WatchHomeAvailability.READY,
     val profileName: String = "Me",
     val profileInitials: String = "M",
-    val connectionState: WatchConnectionState = WatchConnectionState.CONNECTED,
+    val connectionState: WatchConnectionState = WatchConnectionState.SYNCING,
     val queuedCount: Int = 0,
     val queueBadgeState: QueueBadgeState = QueueBadgeState.NORMAL,
     val unitSystem: CoreUnitSystem = CoreUnitSystem.METRIC,
@@ -46,7 +46,10 @@ class WatchHomeViewModel(
     val uiState: StateFlow<WatchHomeUiState> = _uiState.asStateFlow()
 
     suspend fun refreshOnce() {
-        syncEngine.refreshReachability()
+        val state = syncEngine.refreshReachability()
+        if (state == WatchConnectionState.CONNECTED) {
+            syncEngine.flushPending()
+        }
     }
 
     suspend fun observeState() {

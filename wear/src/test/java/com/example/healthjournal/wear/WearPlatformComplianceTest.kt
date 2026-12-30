@@ -33,6 +33,12 @@ class WearPlatformComplianceTest {
         assertEquals(parsed.versionName, BuildConfig.VERSION_NAME)
         assertEquals(parsed.wearVersionCode, BuildConfig.VERSION_CODE)
         assertEquals(20_000_000 + parsed.baseVersionCode, BuildConfig.VERSION_CODE)
+        assertTrue(
+            "Expected APK_BUILD_LABEL like v${parsed.apkVersionName}-yyyyMMdd-HHmm, got '${BuildConfig.APK_BUILD_LABEL}'",
+            Regex("^v${Regex.escape(parsed.apkVersionName)}-\\d{8}-\\d{4}$").matches(BuildConfig.APK_BUILD_LABEL)
+        )
+        assertTrue(BuildConfig.BUILD_TIMESTAMP.isNotBlank())
+        assertTrue(BuildConfig.BUILD_TYPE.isNotBlank())
     }
 
     @Test
@@ -47,8 +53,18 @@ class WearPlatformComplianceTest {
         assertTrue(wearGradle.contains("applicationId = \"com.example.healthjournal\""))
 
         assertTrue(manifest.contains("android.hardware.type.watch"))
+        assertTrue(manifest.contains("android.permission.BODY_SENSORS"))
+        assertTrue(manifest.contains("android.permission.health.READ_HEART_RATE"))
+        assertTrue(manifest.contains("android.permission.ACTIVITY_RECOGNITION"))
         assertTrue(manifest.contains("com.google.android.wearable.standalone"))
         assertTrue(manifest.contains("android:value=\"false\""))
+        val keepXml = File(rootDir, "wear/src/main/res/raw/keep.xml")
+        assertTrue("Expected wear/src/main/res/raw/keep.xml to preserve Wear capabilities under R8", keepXml.isFile)
+        assertTrue(keepXml.readText().contains("@array/android_wear_capabilities"))
+
+        val proguard = File(rootDir, "wear/proguard-rules.pro").readText()
+        assertTrue("Expected R8 keep for :core-domain sync DTOs", proguard.contains("com.example.healthjournal.core.sync.**"))
+        assertTrue("Expected R8 keep for :core-domain models", proguard.contains("com.example.healthjournal.core.domain.**"))
 
         val forbiddenTokens = listOf("samsung", "galaxy", "oneui", "shealth", "com.samsung.")
         forbiddenTokens.forEach { token ->
@@ -70,6 +86,19 @@ class WearPlatformComplianceTest {
         assertEquals("EN and RU string keys must match exactly", enMap.keys, ruMap.keys)
         assertEquals("Health Journal", enMap["app_name"])
         assertEquals("Health Journal", ruMap["app_name"])
+        listOf(
+            "wear_nav_about",
+            "wear_home_version_footer",
+            "wear_about_title",
+            "wear_about_apk_build",
+            "wear_about_version",
+            "wear_about_build_info",
+            "wear_about_build_type",
+            "wear_about_close"
+        ).forEach { key ->
+            assertTrue("Missing EN string key $key", enMap.containsKey(key))
+            assertTrue("Missing RU string key $key", ruMap.containsKey(key))
+        }
     }
 
     @Test

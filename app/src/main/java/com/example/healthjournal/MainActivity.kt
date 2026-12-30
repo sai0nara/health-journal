@@ -114,7 +114,11 @@ class MainActivity : ComponentActivity() {
             unitSystemFlow = vitalsUnitSystemFlow
         )
         val workoutRepository = com.example.healthjournal.data.WorkoutRepository(database.workoutSessionDao(), profileRepository)
-        val presetRepository = com.example.healthjournal.data.PresetRepository(database.workoutPresetDao(), profileRepository)
+        val presetRepository = com.example.healthjournal.data.PresetRepository(
+            dao = database.workoutPresetDao(),
+            activeProfile = profileRepository,
+            onPresetsChanged = { runCatching { watchCoordinator.pushCurrentSnapshot() } }
+        )
         val workoutHealthSource = com.example.healthjournal.health.HealthConnectWorkoutDataSource(this)
         val eatDiaryRepository = com.example.healthjournal.data.EatDiaryRepository(
             foodCatalogDao = database.foodCatalogDao(),
@@ -370,10 +374,7 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 },
-                                presetRepository = com.example.healthjournal.data.PresetRepository(
-                                    database.workoutPresetDao(),
-                                    profileRepository
-                                ),
+                                presetRepository = presetRepository,
                                 catalogDao = database.exerciseCatalogDao(),
                                 warmupHistoryFormatter = AndroidWarmupHistoryFormatter(this@MainActivity)
                             )
@@ -405,10 +406,7 @@ class MainActivity : ComponentActivity() {
                     composable("presets") {
                         val presetFactory = androidx.compose.runtime.remember {
                             com.example.healthjournal.viewmodel.PresetViewModelFactory(
-                                repository = com.example.healthjournal.data.PresetRepository(
-                                    database.workoutPresetDao(),
-                                    profileRepository
-                                ),
+                                repository = presetRepository,
                                 catalogDao = database.exerciseCatalogDao()
                             )
                         }

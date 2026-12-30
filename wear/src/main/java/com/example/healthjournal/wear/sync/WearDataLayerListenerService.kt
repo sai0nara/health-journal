@@ -33,6 +33,7 @@ class WearDataLayerListenerService : WearableListenerService() {
                 when (event.path) {
                     WearSyncPaths.PATH_PHONE_ACK_MSG -> {
                         val ack = WearPayloadCodec.decodeAck(event.data)
+                        WearSyncEngine.markPhoneTrafficConfirmed()
                         if (!WearSyncEngine.completePendingAck(ack)) {
                             queue.applyAck(ack)
                         }
@@ -40,9 +41,11 @@ class WearDataLayerListenerService : WearableListenerService() {
                     WearSyncPaths.PATH_PHONE_CACHE_RESET_MSG -> {
                         val reset = WearPayloadCodec.decodeCacheReset(event.data)
                         queue.applyCacheReset(reset)
+                        WearSyncEngine.markPhoneTrafficConfirmed()
                         AndroidWearSurfaceRefreshDispatcher(applicationContext).requestRefresh()
                     }
                     WearSyncPaths.PATH_WATCH_REQUEST_SYNC_MSG -> {
+                        WearSyncEngine.markPhoneTrafficConfirmed()
                         WearSyncRetryWorker.enqueue(applicationContext)
                     }
                 }
@@ -68,6 +71,7 @@ class WearDataLayerListenerService : WearableListenerService() {
                     val snapshot = WearPayloadCodec.decodeSnapshot(bytes, gzipped)
                     OutboundMutationQueue(RoomWearQueuePersistence(WearDatabase.getDatabase(applicationContext)))
                         .applySnapshot(snapshot)
+                    WearSyncEngine.markPhoneTrafficConfirmed()
                     AndroidWearSurfaceRefreshDispatcher(applicationContext).requestRefresh()
                 }.onFailure { err ->
                     Log.w(TAG, "Failed applying snapshot data item: ${err.message}")
@@ -87,6 +91,7 @@ class WearDataLayerListenerService : WearableListenerService() {
                 val snapshot = WearPayloadCodec.decodeSnapshot(bytes, gzipped = true)
                 OutboundMutationQueue(RoomWearQueuePersistence(WearDatabase.getDatabase(applicationContext)))
                     .applySnapshot(snapshot)
+                WearSyncEngine.markPhoneTrafficConfirmed()
                 AndroidWearSurfaceRefreshDispatcher(applicationContext).requestRefresh()
             }.onFailure { err ->
                 runCatching { channelClient.close(channel).awaitTask() }

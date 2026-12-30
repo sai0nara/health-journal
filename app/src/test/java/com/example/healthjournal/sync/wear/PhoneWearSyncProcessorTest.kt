@@ -1,7 +1,11 @@
 package com.example.healthjournal.sync.wear
 
+import com.example.healthjournal.core.domain.CoreStrengthExercise
+import com.example.healthjournal.core.domain.CoreStrengthSet
+import com.example.healthjournal.core.domain.CoreWarmupOutcome
 import com.example.healthjournal.core.domain.CoreWearSyncContract
 import com.example.healthjournal.core.domain.CoreWorkoutDomain
+import com.google.gson.Gson
 import com.example.healthjournal.core.sync.WearEntityType
 import com.example.healthjournal.core.sync.WearJournalRecordDto
 import com.example.healthjournal.core.sync.WearMutationBatchDto
@@ -235,5 +239,114 @@ class PhoneWearSyncProcessorTest {
         assertEquals(152, linked!!.first.heart_rate_avg)
         assertEquals(listOf("exercises"), linked.second)
         assertEquals(listOf("doctor"), store.journals["j-1"]?.second)
+    }
+
+    @Test
+    fun processBatch_routineWorkoutWritesPerformedExercisesAndWarmupToHistory() = runTest {
+        val store = FakePhoneWearSyncPersistence()
+        val binding = InMemoryWatchBindingStore()
+        val processor = PhoneWearSyncProcessor(store = store, bindingStore = binding, nowMs = { now })
+        val matrixJson = Gson().toJson(
+            listOf(
+                CoreStrengthExercise(
+                    id = "ex-1",
+                    name = "Squat",
+                    targetSets = 2,
+                    sets = listOf(
+                        CoreStrengthSet("s1", kg = 80.0, reps = 5, completed = true),
+                        CoreStrengthSet("s2", kg = 82.5, reps = 5, completed = true)
+                    )
+                )
+            )
+        )
+        val batch = WearMutationBatchDto(
+            batchId = "b-routine",
+            profileId = SELF_PROFILE_ID,
+            watchBindingEpoch = 1L,
+            sentAtMs = now,
+            lastPhoneSyncAtMs = now - 5_000L,
+            items = listOf(
+                WearMutationEnvelopeDto(
+                    WearEntityType.WORKOUT_SESSION, "s-routine", WearMutationOperation.UPSERT, now - 500L,
+                    workout = WearWorkoutSessionDto(
+                        sessionId = "s-routine",
+                        type = "FITNESS",
+                        status = "COMPLETED",
+                        startTimestampMs = now - 1_800_000L,
+                        endTimestampMs = now - 500L,
+                        elapsedSeconds = 1_800L,
+                        calories = 260.0,
+                        setMatrixJson = matrixJson,
+                        routineName = "Leg Day",
+                        warmupName = "Hip Openers",
+                        warmupDurationSeconds = 120,
+                        warmupOutcome = CoreWarmupOutcome.COMPLETED.name,
+                        lastModifiedMs = now - 500L
+                    )
+                )
+            )
+        )
+
+        val ack = processor.processBatch("watch-1", batch)
+        assertEquals(1, ack.acceptedCount)
+        val desc = store.journals[CoreWorkoutDomain.linkedJournalEntryId("s-routine")]!!.first.description
+        assertTrue("Expected header in: $desc", desc.contains("Workout: Fitness, 30 min, 260 kcal"))
+        assertTrue("Expected warmup in: $desc", desc.contains("Warm-up: Hip Openers · 2 min · Completed"))
+        assertTrue("Expected routine name in: $desc", desc.contains("Leg Day"))
+        assertTrue("Expected sets in: $desc", desc.contains("Squat: 2 sets · Set 1 80 kg (176.4 lb) × 5, Set 2 82.5 kg (181.9 lb) × 5"))
+        assertTrue("Expected tonnage in: $desc", desc.contains("Tonnage: 812.5 kg (1791.3 lb)"))
+    }
+
+    @Test
+    fun processBatch_earlyFinishedRoutineWithZeroCompletedSetsStillWritesAllPlannedExercises() = runTest {
+        val store = FakePhoneWearSyncPersistence()
+        val binding = InMemoryWatchBindingStore()
+        val processor = PhoneWearSyncProcessor(store = store, bindingStore = binding, nowMs = { now })
+        val matrixJson = Gson().toJson(
+            listOf(
+                CoreStrengthExercise(
+                    id = "ex-1",
+                    name = "Smith Machine Incline Press",
+                    targetSets = 4,
+                    targetReps = 10,
+                    targetWeightKg = 27.5,
+                    sets = listOf(CoreStrengthSet("s1", kg = 27.5, reps = 10, completed = false))
+                )
+            )
+        )
+        val batch = WearMutationBatchDto(
+            batchId = "b-early",
+            profileId = SELF_PROFILE_ID,
+            watchBindingEpoch = 1L,
+            sentAtMs = now,
+            lastPhoneSyncAtMs = now - 5_000L,
+            items = listOf(
+                WearMutationEnvelopeDto(
+                    WearEntityType.WORKOUT_SESSION, "s-early", WearMutationOperation.UPSERT, now - 500L,
+                    workout = WearWorkoutSessionDto(
+                        sessionId = "s-early",
+                        type = "FITNESS",
+                        status = "COMPLETED",
+                        startTimestampMs = now - 60_000L,
+                        endTimestampMs = now - 500L,
+                        elapsedSeconds = 55L,
+                        calories = 3.54,
+                        setMatrixJson = matrixJson,
+                        routineName = "Chest & Triceps",
+                        warmupName = "Elipse",
+                        warmupDurationSeconds = 300,
+                        warmupOutcome = CoreWarmupOutcome.SKIPPED.name,
+                        lastModifiedMs = now - 500L
+                    )
+                )
+            )
+        )
+
+        processor.processBatch("watch-1", batch)
+        val desc = store.journals[CoreWorkoutDomain.linkedJournalEntryId("s-early")]!!.first.description
+        assertTrue("Expected decimal header in: $desc", desc.contains("Workout: Fitness, 0.9 min, 3.5 kcal"))
+        assertTrue("Expected skipped warmup in: $desc", desc.contains("Warm-up: Elipse · 5 min · Skipped"))
+        assertTrue("Expected escaped routine name in: $desc", desc.contains("Chest &amp; Triceps"))
+        assertTrue("Expected uncompleted fallback in: $desc", desc.contains("Smith Machine Incline Press: 0/4 sets · 27.5 kg (60.6 lb) × 10"))
     }
 }

@@ -36,7 +36,8 @@ fun VitalEntryScreen(
     onToggleStepSize: () -> Unit,
     onToggleLogHr: (Boolean) -> Unit,
     onNextBpStep: () -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    onCancel: () -> Unit = {}
 ) {
     WearAdaptiveList(
         onRotaryStep = if (state.selectedCategory != null) onStepValue else null
@@ -64,6 +65,14 @@ fun VitalEntryScreen(
                         testTagValue = "wear_vital_cat_${category.name.lowercase()}"
                     )
                 }
+            }
+            item {
+                WearActionChip(
+                    label = stringResource(R.string.wear_vital_cancel),
+                    accentColor = WearColors.TextSecondary,
+                    onClick = onCancel,
+                    testTagValue = "wear_vital_cancel"
+                )
             }
         } else {
             val isBp = state.selectedCategory == CoreVitalCategory.BLOOD_PRESSURE
@@ -182,6 +191,14 @@ fun VitalEntryScreen(
                     enabled = state.isSaveEnabled,
                     onClick = onSave,
                     testTagValue = "wear_vital_save"
+                )
+            }
+            item {
+                WearActionChip(
+                    label = stringResource(R.string.wear_vital_cancel),
+                    accentColor = WearColors.TextSecondary,
+                    onClick = onCancel,
+                    testTagValue = "wear_vital_cancel"
                 )
             }
         }

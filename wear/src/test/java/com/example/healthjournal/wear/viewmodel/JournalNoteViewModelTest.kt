@@ -69,4 +69,40 @@ class JournalNoteViewModelTest {
         vm.onInputUnavailable()
         assertEquals(JournalNoteError.INPUT_UNAVAILABLE, vm.uiState.value.error)
     }
+
+    @Test
+    fun keyboardEditor_updatesLiveCounterValidatesBoundsCancelsAndSaves() = runTest {
+        val (vm, cStore) = fixture()
+
+        vm.openKeyboardEditor()
+        assertTrue(vm.uiState.value.inKeyboardStep)
+        assertFalse(vm.uiState.value.inConfirmStep)
+        assertFalse(vm.uiState.value.isSaveEnabled)
+
+        vm.onKeyboardDraftChanged("a".repeat(1_800))
+        assertTrue(vm.uiState.value.showCounter)
+        assertEquals(JournalNoteError.NONE, vm.uiState.value.error)
+        assertTrue(vm.uiState.value.isSaveEnabled)
+
+        vm.onKeyboardDraftChanged("a".repeat(2_001))
+        assertEquals(JournalNoteError.TOO_LONG, vm.uiState.value.error)
+        assertFalse(vm.uiState.value.isSaveEnabled)
+
+        vm.onKeyboardDraftChanged("  Keyboard note  ")
+        vm.confirmKeyboardDraft()
+        assertFalse(vm.uiState.value.inKeyboardStep)
+        assertTrue(vm.uiState.value.inConfirmStep)
+        vm.toggleTag(CoreWatchNoteTag.CHECKUP)
+        assertTrue(vm.save() is CaptureWriteResult.Success)
+        assertEquals("Keyboard note", cStore.journalEntries.single().first.description)
+        assertEquals(listOf("checkup"), cStore.journalEntries.single().second)
+
+        vm.openKeyboardEditor()
+        vm.onKeyboardDraftChanged("Discard me")
+        vm.cancelNoteInput()
+        assertFalse(vm.uiState.value.inKeyboardStep)
+        assertFalse(vm.uiState.value.inConfirmStep)
+        assertEquals("", vm.uiState.value.draftText)
+        assertEquals(1, cStore.journalEntries.size)
+    }
 }

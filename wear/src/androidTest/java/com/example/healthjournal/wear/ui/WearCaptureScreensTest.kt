@@ -16,6 +16,7 @@ import com.example.healthjournal.wear.ui.screens.HydrationScreen
 import com.example.healthjournal.wear.ui.screens.JournalNoteScreen
 import com.example.healthjournal.wear.ui.screens.VitalEntryScreen
 import com.example.healthjournal.wear.ui.screens.WatchHomeScreen
+import com.example.healthjournal.wear.ui.screens.WearAboutScreen
 import com.example.healthjournal.wear.ui.theme.WearHealthJournalTheme
 import com.example.healthjournal.wear.viewmodel.BpEntryStep
 import com.example.healthjournal.wear.viewmodel.HydrationError
@@ -125,6 +126,93 @@ class WearCaptureScreensTest {
     }
 
     @Test
+    fun vitals_cancelButtonDisplayedAndClickableOnPickerAndEntry() {
+        var pickerCancels = 0
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWearViewportOverride provides WearViewportSpec(227f, 227f, isRound = true)) {
+                WearHealthJournalTheme {
+                    VitalEntryScreen(
+                        state = VitalEntryUiState(selectedCategory = null),
+                        onSelectCategory = {},
+                        onStepValue = {},
+                        onToggleStepSize = {},
+                        onToggleLogHr = {},
+                        onNextBpStep = {},
+                        onSave = {},
+                        onCancel = { pickerCancels++ }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("wear_vital_cancel").performClick()
+        assertEquals(1, pickerCancels)
+    }
+
+    @Test
+    fun vitals_entryStepCancelButtonInvokesCallback() {
+        var entryCancels = 0
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWearViewportOverride provides WearViewportSpec(227f, 227f, isRound = true)) {
+                WearHealthJournalTheme {
+                    VitalEntryScreen(
+                        state = VitalEntryUiState(selectedCategory = CoreVitalCategory.HEART_RATE),
+                        onSelectCategory = {},
+                        onStepValue = {},
+                        onToggleStepSize = {},
+                        onToggleLogHr = {},
+                        onNextBpStep = {},
+                        onSave = {},
+                        onCancel = { entryCancels++ }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("wear_vital_cancel").performClick()
+        assertEquals(1, entryCancels)
+    }
+
+    @Test
+    fun journalNote_keyboardButtonOpensNativeEditor() {
+        var opens = 0
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWearViewportOverride provides WearViewportSpec(227f, 227f, isRound = true)) {
+                WearHealthJournalTheme {
+                    JournalNoteScreen(
+                        state = JournalNoteUiState(),
+                        onTextCaptured = {},
+                        onInputUnavailable = {},
+                        onToggleTag = {},
+                        onSave = {},
+                        onOpenKeyboard = { opens++ }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("wear_note_keyboard").performClick()
+        assertEquals(1, opens)
+    }
+
+    @Test
+    fun journalNote_keyboardStepShowsInputDoneAndCancel() {
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWearViewportOverride provides WearViewportSpec(227f, 227f, isRound = true)) {
+                WearHealthJournalTheme {
+                    JournalNoteScreen(
+                        state = JournalNoteUiState(draftText = "Hello", inKeyboardStep = true),
+                        onTextCaptured = {},
+                        onInputUnavailable = {},
+                        onToggleTag = {},
+                        onSave = {}
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("wear_note_keyboard_input").assertIsDisplayed()
+        composeRule.onNodeWithTag("wear_note_keyboard_done").assertIsDisplayed()
+        composeRule.onNodeWithTag("wear_note_cancel").assertIsDisplayed()
+    }
+
+    @Test
     fun journalNote_over2000Chars_showsCounterAndDisablesSave() {
         composeRule.setContent {
             CompositionLocalProvider(LocalWearViewportOverride provides WearViewportSpec(200f, 240f, isRound = false)) {
@@ -147,5 +235,54 @@ class WearCaptureScreensTest {
         composeRule.onNodeWithTag("wear_note_counter").assertIsDisplayed()
         composeRule.onNodeWithTag("wear_note_error").assertIsDisplayed()
         composeRule.onNodeWithTag("wear_note_save").assertIsNotEnabled()
+    }
+
+    @Test
+    fun watchAboutScreen_displaysVersionMetadataAndCloses() {
+        var closes = 0
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWearViewportOverride provides WearViewportSpec(192f, 192f, isRound = true)) {
+                WearHealthJournalTheme {
+                    WearAboutScreen(
+                        apkBuildLabel = "v1.2-20261230-1111",
+                        versionName = "1.2.3",
+                        versionCode = 20_010_203,
+                        buildTimestamp = "20261230-1100",
+                        buildType = "debug",
+                        onClose = { closes++ }
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("wear_about_apk_build").assertIsDisplayed()
+        composeRule.onNodeWithTag("wear_about_version").assertIsDisplayed()
+        composeRule.onNodeWithTag("wear_about_build_info").assertIsDisplayed()
+        composeRule.onNodeWithTag("wear_about_build_type").assertIsDisplayed()
+        composeRule.onNodeWithTag("wear_about_close").performClick()
+        assertEquals(1, closes)
+    }
+
+    @Test
+    fun watchHome_rendersAboutChipAndVersionFooterEvenWhenUnpaired() {
+        var aboutClicks = 0
+        composeRule.setContent {
+            CompositionLocalProvider(LocalWearViewportOverride provides WearViewportSpec(227f, 227f, isRound = true)) {
+                WearHealthJournalTheme {
+                    WatchHomeScreen(
+                        state = WatchHomeUiState(availability = WatchHomeAvailability.UNPAIRED_NO_SNAPSHOT),
+                        onOpenWorkouts = {},
+                        onOpenWater = {},
+                        onOpenVitals = {},
+                        onOpenNote = {},
+                        onRetrySync = {},
+                        onOpenAbout = { aboutClicks++ },
+                        apkBuildLabel = "v1.2-20261230-1111"
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag("wear_home_version_footer").assertIsDisplayed()
+        composeRule.onNodeWithTag("wear_home_chip_about").performClick()
+        assertEquals(1, aboutClicks)
     }
 }

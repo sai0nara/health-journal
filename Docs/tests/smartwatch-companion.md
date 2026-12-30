@@ -2,7 +2,7 @@
 
 > Maps the PRD acceptance criteria (`AC-1`–`AC-16`) and PSD edge cases to JVM unit, Compose UI, Room migration, and QA pipeline artifacts across `:core-domain`, `:wear`, and `:app`.
 
-Last updated: 2026-12-25
+Last updated: 2026-12-30
 
 ## Automated coverage
 
@@ -16,7 +16,9 @@ Last updated: 2026-12-25
 | `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/sync/OutboundMutationQueueTest.kt` | UUID coalescing, `800`/`1,000` cap, ACK removal, `CACHE_RESET`, LWW snapshot merge |
 | `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/sync/WearSyncEngineTest.kt` | Reachability, chunked flush, `15 s` ACK timeout, `30 s -> 900 s` backoff |
 | `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/ui/WearOledPaletteTest.kt` | WCAG AA contrast ratios on `#000000` OLED palette |
-| `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/viewmodel/WearCaptureViewModelsTest.kt` | Home, Hydration + Undo, 5 Vitals + Skip HR, Voice/Text Notes + 2,000-char cap |
+| `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/viewmodel/VitalEntryViewModelTest.kt` | 5 Vitals, Skip HR default, cancel draft discard, imperial/metric conversion |
+| `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/viewmodel/JournalNoteViewModelTest.kt` | Voice/text notes, native keyboard editor live bounds/cancel, HTML escaping, 2,000-char cap |
+| `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/workout/WorkoutSensorPolicyTest.kt` | Legacy `BODY_SENSORS` vs API 36 `READ_HEART_RATE`, `ACTIVITY_RECOGNITION` calorie gating, BPM sanitization |
 | `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/workout/WorkoutRunnerReducerTest.kt` | Warm-up, set progression, rest timer, ambient, local-only isolation, crash recovery |
 | `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/viewmodel/WorkoutViewModelTest.kt` | Sensor start/stop, fallback calories, haptic trigger, Room checkpoints |
 | `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/surfaces/WearSurfaceDataFormatterTest.kt` | Unpaired fallbacks, metric/imperial formatting, BP priority, refresh hook |
@@ -37,7 +39,7 @@ Last updated: 2026-12-25
 |---|---|---|---|---|
 | T-1 | Vendor-neutral install & display parity (`AC-1`) | Non-Samsung & Galaxy Wear OS 3.0+ targets | Inspect manifest/Gradle & render `192`/`227` round and `200x240` square | Zero OEM tokens; zero clipped controls |
 | T-2 | Touch & rotary input parity (`AC-2`) | Scrollable picker or stepper | Step via `>= 48x48 dp` buttons and `onRotaryScrollEvent` (`24 dp` detent) | Identical steps; sign reversal resets partial remainder |
-| T-3 | Offline workout & reconnect sync (`AC-3`) | Disconnected watch with preset | Complete warm-up, sets, rest, finish; reconnect | `COMPLETED` session + `"workout_entry_${session_id}"` sync within `<= 5 s` |
+| T-3 | Offline workout & reconnect sync (`AC-3`) | Disconnected watch with preset | Complete warm-up, sets, rest, finish; reconnect | `COMPLETED` session + `"workout_entry_${session_id}"` (with warm-up, routine name, exercises, dual-unit weights, and reps) sync within `<= 5 s` |
 | T-4 | Workout crash recovery (`AC-4`) | Active workout mid-routine | Kill process & relaunch | Exact uncompleted set & elapsed time restored from watch Room |
 | T-5 | Sensor denial & calorie fallback (`AC-5`) | `BODY_SENSORS` denied or unsupported | Run and finish workout | Live HR shows `"—"`; calories equal `CalorieEstimator` |
 | T-6 | Hydration & tombstone Undo (`AC-6`) | Metric `2000 ml` target | Tap `+250 ml`, then `Undo Last` | Immediate local total + Tile/Complication refresh; tombstone prevents resurrection |

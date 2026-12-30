@@ -20,25 +20,27 @@ object CoreJournalNoteFormatter {
 
     fun shouldShowCounter(length: Int): Boolean = length >= COUNTER_THRESHOLD
 
+    fun escapeHtml(raw: String): String = buildString(raw.length) {
+        for (ch in raw) {
+            when (ch) {
+                '&' -> append("&amp;")
+                '<' -> append("&lt;")
+                '>' -> append("&gt;")
+                '"' -> append("&quot;")
+                '\'' -> append("&#39;")
+                '\n' -> append("<br>")
+                else -> append(ch)
+            }
+        }
+    }
+
     fun validateAndFormat(rawText: String, selectedTags: Iterable<CoreWatchNoteTag>): CoreNoteResult {
         val trimmed = rawText.trim()
         if (trimmed.isEmpty()) return CoreNoteResult.Blank
         if (trimmed.length > MAX_NOTE_LENGTH) {
             return CoreNoteResult.TooLong(trimmed.length, MAX_NOTE_LENGTH)
         }
-        val escaped = buildString(trimmed.length) {
-            for (ch in trimmed) {
-                when (ch) {
-                    '&' -> append("&amp;")
-                    '<' -> append("&lt;")
-                    '>' -> append("&gt;")
-                    '"' -> append("&quot;")
-                    '\'' -> append("&#39;")
-                    '\n' -> append("<br>")
-                    else -> append(ch)
-                }
-            }
-        }
+        val escaped = escapeHtml(trimmed)
         val canonicalTags = CoreTagIdentity.canonicalDistinct(selectedTags.map { it.rawTag })
         return CoreNoteResult.Valid(htmlBody = escaped, canonicalTags = canonicalTags)
     }

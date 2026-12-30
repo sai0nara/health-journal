@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.sp
 import com.example.healthjournal.core.domain.CoreUnitConverter
 import com.example.healthjournal.core.domain.CoreUnitSystem
 import com.example.healthjournal.core.domain.QueueBadgeState
+import com.example.healthjournal.wear.BuildConfig
 import com.example.healthjournal.wear.R
 import com.example.healthjournal.wear.sync.WatchConnectionState
 import com.example.healthjournal.wear.ui.components.WearActionChip
@@ -30,7 +31,9 @@ fun WatchHomeScreen(
     onOpenWater: () -> Unit,
     onOpenVitals: () -> Unit,
     onOpenNote: () -> Unit,
-    onRetrySync: () -> Unit
+    onRetrySync: () -> Unit,
+    onOpenAbout: () -> Unit = {},
+    apkBuildLabel: String = BuildConfig.APK_BUILD_LABEL
 ) {
     WearAdaptiveList {
         item {
@@ -57,7 +60,8 @@ fun WatchHomeScreen(
                     stringResource(R.string.wear_status_queue_warning, state.queuedCount)
                 state.connectionState == WatchConnectionState.SYNCING ->
                     stringResource(R.string.wear_status_syncing)
-                state.connectionState == WatchConnectionState.OFFLINE ->
+                state.connectionState == WatchConnectionState.OFFLINE ||
+                    state.connectionState == WatchConnectionState.UNPAIRED ->
                     stringResource(R.string.wear_status_offline_queued, state.queuedCount)
                 else -> stringResource(R.string.wear_status_connected)
             }
@@ -142,6 +146,26 @@ fun WatchHomeScreen(
                 enabled = state.actionsEnabled,
                 onClick = onOpenNote,
                 testTagValue = "wear_home_chip_note"
+            )
+        }
+        item {
+            WearActionChip(
+                label = stringResource(R.string.wear_nav_about),
+                accentColor = WearColors.TextSecondary,
+                enabled = true,
+                onClick = onOpenAbout,
+                testTagValue = "wear_home_chip_about"
+            )
+        }
+        item {
+            BasicText(
+                text = stringResource(R.string.wear_home_version_footer, apkBuildLabel),
+                style = TextStyle(
+                    color = WearColors.TextSecondary,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center
+                ),
+                modifier = Modifier.testTag("wear_home_version_footer")
             )
         }
     }

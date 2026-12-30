@@ -1,12 +1,19 @@
 package com.example.healthjournal.wear.viewmodel
 
+import com.example.healthjournal.core.domain.CorePresetExercise
+import com.example.healthjournal.core.domain.CoreUnitSystem
 import com.example.healthjournal.core.domain.CoreWorkoutType
 import com.example.healthjournal.core.sync.WearEntityType
 import com.example.healthjournal.core.sync.WearMutationEnvelopeDto
 import com.example.healthjournal.core.sync.WearMutationOperation
 import com.example.healthjournal.core.sync.WearWaterRecordDto
+import com.example.healthjournal.wear.data.local.WearWorkoutPresetEntity
 import com.example.healthjournal.wear.sync.FakeWearQueuePersistence
 import com.example.healthjournal.wear.sync.OutboundMutationQueue
+import com.google.gson.Gson
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceUntilIdle
 import com.example.healthjournal.wear.workout.ExerciseSensorStatus
 import com.example.healthjournal.wear.workout.InMemoryWearWorkoutStore
 import com.example.healthjournal.wear.workout.NoOpWorkoutOngoingController
@@ -153,5 +160,48 @@ class WorkoutViewModelTest {
         assertEquals(0, ongoing.cancels)
         assertEquals(1_000, qStore.getQueueCount())
         assertEquals("ACTIVE", wStore.sessions["wo-full"]?.status)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun observePresets_updatesAvailablePresetsLiveWhenSnapshotArrivesAfterStartup() = runTest {
+        val wStore = InMemoryWearWorkoutStore()
+        val qStore = FakeWearQueuePersistence()
+        val repo = WearWorkoutRepository(wStore, OutboundMutationQueue(qStore), nowMs = { 5_000L })
+        val vm = WorkoutViewModel(
+            repo,
+            FakeSensorController(ExerciseSensorStatus.DISABLED_OR_DENIED),
+            FakeOngoingController(),
+            nowMs = { 5_000L }
+        )
+
+        val job = launch { vm.observePresets() }
+        vm.loadInitialState()
+        advanceUntilIdle()
+        assertTrue(vm.uiState.value.availablePresets.isEmpty())
+
+        val exercisesJson = Gson().toJson(
+            listOf(CorePresetExercise("sq", "Squat", targetSets = 3, defaultReps = 8, defaultWeightKg = 80.0, restSeconds = 90))
+        )
+        wStore.emitBinding(wStore.binding!!.copy(unitSystem = CoreUnitSystem.IMPERIAL.name))
+        wStore.emitPresets(
+            listOf(
+                WearWorkoutPresetEntity(
+                    id = "preset-1",
+                    profileId = wStore.binding!!.boundProfileId,
+                    name = "Leg Day",
+                    scheduledDay = "MONDAY",
+                    exercisesJson = exercisesJson,
+                    lastModifiedMs = 10_000L
+                )
+            )
+        )
+        advanceUntilIdle()
+
+        assertEquals(CoreUnitSystem.IMPERIAL, vm.uiState.value.unitSystem)
+        assertEquals(1, vm.uiState.value.availablePresets.size)
+        assertEquals("Leg Day", vm.uiState.value.availablePresets.single().name)
+        assertEquals("Squat", vm.uiState.value.availablePresets.single().exercises.single().exerciseName)
+        job.cancel()
     }
 }

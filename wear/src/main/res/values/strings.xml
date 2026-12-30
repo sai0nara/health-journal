@@ -18,6 +18,14 @@
     <string name="wear_nav_water">Water</string>
     <string name="wear_nav_vitals">Vitals</string>
     <string name="wear_nav_note">Note</string>
+    <string name="wear_nav_about">About</string>
+    <string name="wear_home_version_footer">%1$s</string>
+    <string name="wear_about_title">About</string>
+    <string name="wear_about_apk_build">Build: %1$s</string>
+    <string name="wear_about_version">Version: %1$s</string>
+    <string name="wear_about_build_info">Code: %1$d · Build: %2$s</string>
+    <string name="wear_about_build_type">Build Type: %1$s</string>
+    <string name="wear_about_close">Close</string>
     <string name="wear_workouts_coming_next">Workouts ready in next step</string>
     <string name="wear_workouts_title">Workouts</string>
     <string name="wear_workouts_no_routines">No routines synced</string>
@@ -40,6 +48,10 @@
     <string name="wear_workout_summary_title">Workout Complete</string>
     <string name="wear_workout_summary_stats">%1$d min · %2$d sets · %3$d kcal</string>
     <string name="wear_workout_summary_avg_hr">Avg HR: %1$d bpm</string>
+    <string name="wear_workout_summary_tonnage_metric">Tonnage: %1$s kg</string>
+    <string name="wear_workout_summary_tonnage_imperial">Tonnage: %1$s lb</string>
+    <string name="wear_workout_summary_warmup_completed">Warm-up: %1$s · Completed</string>
+    <string name="wear_workout_summary_warmup_skipped">Warm-up: %1$s · Skipped</string>
     <string name="wear_workout_ongoing_title">Active Workout</string>
     <string name="wear_workout_ongoing_channel">Workout Status</string>
     <string name="wear_workout_weight_dec_cd">Decrease weight</string>
@@ -76,6 +88,7 @@
     <string name="wear_vital_log_hr">Log HR</string>
     <string name="wear_vital_next">Next</string>
     <string name="wear_vital_save">Save</string>
+    <string name="wear_vital_cancel">Cancel</string>
     <string name="wear_vital_saved">Saved</string>
     <string name="wear_vital_step_toggle">Step: ±%1$s</string>
     <string name="wear_vital_dec_cd">Decrease value</string>
@@ -89,7 +102,9 @@
     <string name="wear_note_keyboard">Keyboard</string>
     <string name="wear_note_counter">%1$d / 2000</string>
     <string name="wear_note_max_error">Max 2000 characters</string>
-    <string name="wear_note_unavailable">Voice input unavailable — use keyboard or phone</string>
+    <string name="wear_note_unavailable">Voice input unavailable — use Keyboard</string>
+    <string name="wear_note_keyboard_done">Next</string>
+    <string name="wear_note_cancel">Cancel</string>
     <string name="wear_note_save">Save</string>
     <string name="wear_note_saved">Note saved</string>
     <string name="wear_tag_illness">Illness</string>

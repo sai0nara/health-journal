@@ -120,6 +120,103 @@ class CoreSharedDomainTest {
     }
 
     @Test
+    fun formatWorkoutJournalDescription_includesExercisesWeightsRepsWarmupAndEscapesHtml() {
+        val exercises = listOf(
+            CoreStrengthExercise(
+                id = "ex-1",
+                name = "Bench & Press",
+                targetSets = 3,
+                sets = listOf(
+                    CoreStrengthSet("s1", kg = 60.0, reps = 8, completed = true),
+                    CoreStrengthSet("s2", kg = 62.5, reps = 6, completed = true),
+                    CoreStrengthSet("s3", kg = 62.5, reps = 6, completed = false)
+                )
+            ),
+            CoreStrengthExercise(
+                id = "ex-2",
+                name = "Push-ups",
+                targetSets = 2,
+                sets = listOf(
+                    CoreStrengthSet("b1", kg = 0.0, reps = 15, completed = true),
+                    CoreStrengthSet("b2", kg = 0.0, reps = 12, completed = true)
+                )
+            ),
+            CoreStrengthExercise(
+                id = "ex-3",
+                name = "Skipped Curl",
+                targetSets = 2,
+                sets = listOf(CoreStrengthSet("c1", kg = 15.0, reps = 10, completed = false))
+            )
+        )
+
+        val formatted = CoreWorkoutDomain.formatWorkoutJournalDescription(
+            type = CoreWorkoutType.FITNESS.name,
+            elapsedSeconds = 1_800L,
+            caloriesKcal = 290.0,
+            routineName = "Push & Pull",
+            warmupName = "Mobility <A>",
+            warmupDurationSeconds = 180,
+            warmupOutcome = CoreWarmupOutcome.COMPLETED.name,
+            exercises = exercises,
+            notes = "Felt strong!"
+        )
+
+        val expected = listOf(
+            "Workout: Fitness, 30 min, 290 kcal",
+            "Warm-up: Mobility &lt;A&gt; · 3 min · Completed",
+            "Push &amp; Pull",
+            "Bench &amp; Press: 2/3 sets · Set 1 60 kg (132.3 lb) × 8, Set 2 62.5 kg (137.8 lb) × 6",
+            "Push-ups: 2 sets · Set 1 15 reps, Set 2 12 reps",
+            "Skipped Curl: 0/2 sets · 15 kg (33.1 lb) × 10",
+            "Tonnage: 855 kg (1885 lb)",
+            "Felt strong!"
+        ).joinToString("<br>")
+        assertEquals(expected, formatted)
+
+        val skippedWarmup = CoreWorkoutDomain.formatWorkoutJournalDescription(
+            type = CoreWorkoutType.RUN.name,
+            elapsedSeconds = 55L,
+            caloriesKcal = 3.54,
+            warmupName = "Jog",
+            warmupDurationSeconds = 90,
+            warmupOutcome = CoreWarmupOutcome.SKIPPED.name
+        )
+        assertEquals(
+            "Workout: Run, 0.9 min, 3.5 kcal<br>Warm-up: Jog · 1.5 min · Skipped",
+            skippedWarmup
+        )
+
+        val earlyFinishRoutine = CoreWorkoutDomain.formatWorkoutJournalDescription(
+            type = CoreWorkoutType.FITNESS.name,
+            elapsedSeconds = 55L,
+            caloriesKcal = 4.0,
+            routineName = "Chest & Triceps",
+            warmupName = "Elipse",
+            warmupDurationSeconds = 300,
+            warmupOutcome = CoreWarmupOutcome.SKIPPED.name,
+            exercises = listOf(
+                CoreStrengthExercise(
+                    id = "ex-early",
+                    name = "Incline Press",
+                    targetSets = 4,
+                    targetReps = 10,
+                    targetWeightKg = 27.5,
+                    sets = listOf(CoreStrengthSet("s1", kg = 27.5, reps = 10, completed = false))
+                )
+            )
+        )
+        assertEquals(
+            listOf(
+                "Workout: Fitness, 0.9 min, 4 kcal",
+                "Warm-up: Elipse · 5 min · Skipped",
+                "Chest &amp; Triceps",
+                "Incline Press: 0/4 sets · 27.5 kg (60.6 lb) × 10"
+            ).joinToString("<br>"),
+            earlyFinishRoutine
+        )
+    }
+
+    @Test
     fun tagIdentityAndJournalNoteFormatter_boundsEscapingAndUtf8() {
         assertEquals("illness", CoreTagIdentity.canonical("  ILLNESS "))
         assertEquals(

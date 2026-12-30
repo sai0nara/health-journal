@@ -55,6 +55,8 @@
 -keep class com.example.healthjournal.data.local.MedicalHistory { *; }
 -keep class com.example.healthjournal.data.local.EmergencyContacts { *; }
 -keep class com.example.healthjournal.sync.ProfileSyncSnapshot { *; }
+-keep class com.example.healthjournal.core.sync.** { *; }
+-keep class com.example.healthjournal.core.domain.** { *; }
 
 # WorkManager 2.9.0 consumer rules omit `{ <init>(); }` on InputMerger, so R8
 # full mode strips OverwritingInputMerger.<init>() and breaks OneTimeWorkRequest

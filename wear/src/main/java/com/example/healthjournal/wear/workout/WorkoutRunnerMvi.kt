@@ -43,7 +43,14 @@ data class WorkoutSummaryData(
     val durationMinutes: Int,
     val completedSets: Int,
     val caloriesKcal: Double,
-    val meanHeartRateBpm: Int?
+    val meanHeartRateBpm: Int?,
+    val elapsedSeconds: Long = durationMinutes * 60L,
+    val totalPlannedSets: Int = completedSets,
+    val tonnageKg: Double = 0.0,
+    val warmupName: String? = null,
+    val warmupDurationSeconds: Int = 0,
+    val warmupOutcome: CoreWarmupOutcome? = null,
+    val exercises: List<CoreStrengthExercise> = emptyList()
 )
 
 data class WorkoutRunnerState(
@@ -384,7 +391,7 @@ object WorkoutRunnerReducer {
         bodyWeightKg: Double
     ): WorkoutReduction {
         val exercise = current.currentExercise ?: return completeWorkout(current, bodyWeightKg)
-        if (current.editingWeightKg <= 0.0 || current.editingReps < 1) {
+        if (current.editingWeightKg < 0.0 || current.editingReps < 1) {
             return WorkoutReduction(current.copy(errorMessageKey = "invalid_set"))
         }
         val updatedExercises = current.exercises.mapIndexed { exIdx, ex ->
@@ -473,19 +480,32 @@ object WorkoutRunnerReducer {
             measuredCalories = current.measuredCaloriesKcal
         )
         val label = current.routineName?.takeIf { it.isNotBlank() } ?: current.workoutType.name
+        val finalWarmupOutcome = if (current.warmupDurationSeconds > 0 && current.warmupOutcome == null) {
+            CoreWarmupOutcome.SKIPPED
+        } else {
+            current.warmupOutcome
+        }
         val summary = WorkoutSummaryData(
             sessionId = id,
             label = label,
             durationMinutes = durationMinInt,
             completedSets = current.completedSetsCount,
             caloriesKcal = resolvedCalories,
-            meanHeartRateBpm = current.meanHeartRateBpm
+            meanHeartRateBpm = current.meanHeartRateBpm,
+            elapsedSeconds = current.elapsedSeconds,
+            totalPlannedSets = current.exercises.sumOf { it.targetSets ?: it.sets.size },
+            tonnageKg = CoreWorkoutDomain.calculateTonnageKg(current.exercises),
+            warmupName = current.warmupName,
+            warmupDurationSeconds = current.warmupDurationSeconds,
+            warmupOutcome = finalWarmupOutcome,
+            exercises = current.exercises
         )
         return WorkoutReduction(
             state = current.copy(
                 stage = WorkoutRunnerStage.SUMMARY,
                 isPaused = false,
                 isAmbientMode = false,
+                warmupOutcome = finalWarmupOutcome,
                 measuredCaloriesKcal = resolvedCalories,
                 summary = summary
             ),

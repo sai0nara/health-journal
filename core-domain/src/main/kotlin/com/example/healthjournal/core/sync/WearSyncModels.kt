@@ -1,6 +1,7 @@
 package com.example.healthjournal.core.sync
 
 import com.example.healthjournal.core.domain.CoreUnitSystem
+import com.google.gson.annotations.SerializedName
 
 /** Standard Wearable Data Layer paths and capability names shared by `:app` and `:wear`. */
 object WearSyncPaths {
@@ -32,112 +33,112 @@ enum class WearMutationOperation {
 }
 
 data class WearJournalRecordDto(
-    val entryId: String,
-    val timestampMs: Long,
-    val lastModifiedMs: Long,
-    val description: String,
-    val tags: List<String> = emptyList(),
-    val bpSystolic: Double? = null,
-    val bpDiastolic: Double? = null,
-    val heartRateAvg: Int? = null,
-    val bloodGlucoseMmol: Double? = null,
-    val bodyTemperatureC: Double? = null,
-    val spo2Percent: Int? = null,
-    val isArchived: Boolean = false,
-    val deletedAtMs: Long? = null
+    @SerializedName("entryId") val entryId: String,
+    @SerializedName("timestampMs") val timestampMs: Long,
+    @SerializedName("lastModifiedMs") val lastModifiedMs: Long,
+    @SerializedName("description") val description: String,
+    @SerializedName("tags") val tags: List<String> = emptyList(),
+    @SerializedName("bpSystolic") val bpSystolic: Double? = null,
+    @SerializedName("bpDiastolic") val bpDiastolic: Double? = null,
+    @SerializedName("heartRateAvg") val heartRateAvg: Int? = null,
+    @SerializedName("bloodGlucoseMmol") val bloodGlucoseMmol: Double? = null,
+    @SerializedName("bodyTemperatureC") val bodyTemperatureC: Double? = null,
+    @SerializedName("spo2Percent") val spo2Percent: Int? = null,
+    @SerializedName("isArchived") val isArchived: Boolean = false,
+    @SerializedName("deletedAtMs") val deletedAtMs: Long? = null
 )
 
 data class WearWaterRecordDto(
-    val id: String,
-    val localDate: String,
-    val timestampMs: Long,
-    val createdAtMs: Long,
-    val amountMl: Int,
-    val deletedAtMs: Long? = null,
-    val lastModifiedMs: Long,
-    val note: String? = null
+    @SerializedName("id") val id: String,
+    @SerializedName("localDate") val localDate: String,
+    @SerializedName("timestampMs") val timestampMs: Long,
+    @SerializedName("createdAtMs") val createdAtMs: Long,
+    @SerializedName("amountMl") val amountMl: Int,
+    @SerializedName("deletedAtMs") val deletedAtMs: Long? = null,
+    @SerializedName("lastModifiedMs") val lastModifiedMs: Long,
+    @SerializedName("note") val note: String? = null
 )
 
 data class WearWorkoutSessionDto(
-    val sessionId: String,
-    val type: String,
-    val status: String,
-    val startTimestampMs: Long,
-    val endTimestampMs: Long? = null,
-    val elapsedSeconds: Long,
-    val targetDistanceM: Double? = null,
-    val targetDurationMin: Double? = null,
-    val calories: Double? = null,
-    val meanHeartRateBpm: Int? = null,
-    val notes: String = "",
-    val setMatrixJson: String? = null,
-    val intervalStateJson: String? = null,
-    val routineName: String? = null,
-    val warmupName: String? = null,
-    val warmupDurationSeconds: Int? = null,
-    val warmupElapsedSeconds: Int? = null,
-    val warmupOutcome: String? = null,
-    val lastModifiedMs: Long
+    @SerializedName("sessionId") val sessionId: String,
+    @SerializedName("type") val type: String,
+    @SerializedName("status") val status: String,
+    @SerializedName("startTimestampMs") val startTimestampMs: Long,
+    @SerializedName("endTimestampMs") val endTimestampMs: Long? = null,
+    @SerializedName("elapsedSeconds") val elapsedSeconds: Long,
+    @SerializedName("targetDistanceM") val targetDistanceM: Double? = null,
+    @SerializedName("targetDurationMin") val targetDurationMin: Double? = null,
+    @SerializedName("calories") val calories: Double? = null,
+    @SerializedName("meanHeartRateBpm") val meanHeartRateBpm: Int? = null,
+    @SerializedName("notes") val notes: String = "",
+    @SerializedName("setMatrixJson") val setMatrixJson: String? = null,
+    @SerializedName("intervalStateJson") val intervalStateJson: String? = null,
+    @SerializedName("routineName") val routineName: String? = null,
+    @SerializedName("warmupName") val warmupName: String? = null,
+    @SerializedName("warmupDurationSeconds") val warmupDurationSeconds: Int? = null,
+    @SerializedName("warmupElapsedSeconds") val warmupElapsedSeconds: Int? = null,
+    @SerializedName("warmupOutcome") val warmupOutcome: String? = null,
+    @SerializedName("lastModifiedMs") val lastModifiedMs: Long
 )
 
 data class WearWorkoutPresetDto(
-    val id: String,
-    val name: String,
-    val scheduledDay: String,
-    val exercisesJson: String,
-    val warmupName: String? = null,
-    val warmupDurationSeconds: Int? = null,
-    val lastModifiedMs: Long
+    @SerializedName("id") val id: String,
+    @SerializedName("name") val name: String,
+    @SerializedName("scheduledDay") val scheduledDay: String,
+    @SerializedName("exercisesJson") val exercisesJson: String,
+    @SerializedName("warmupName") val warmupName: String? = null,
+    @SerializedName("warmupDurationSeconds") val warmupDurationSeconds: Int? = null,
+    @SerializedName("lastModifiedMs") val lastModifiedMs: Long
 )
 
 data class WearMutationEnvelopeDto(
-    val entityType: WearEntityType,
-    val entityUuid: String,
-    val operation: WearMutationOperation,
-    val clientLastModifiedMs: Long,
-    val journal: WearJournalRecordDto? = null,
-    val water: WearWaterRecordDto? = null,
-    val workout: WearWorkoutSessionDto? = null
+    @SerializedName("entityType") val entityType: WearEntityType,
+    @SerializedName("entityUuid") val entityUuid: String,
+    @SerializedName("operation") val operation: WearMutationOperation,
+    @SerializedName("clientLastModifiedMs") val clientLastModifiedMs: Long,
+    @SerializedName("journal") val journal: WearJournalRecordDto? = null,
+    @SerializedName("water") val water: WearWaterRecordDto? = null,
+    @SerializedName("workout") val workout: WearWorkoutSessionDto? = null
 )
 
 data class WearMutationBatchDto(
-    val batchId: String,
-    val profileId: String,
-    val watchBindingEpoch: Long,
-    val sentAtMs: Long,
-    val lastPhoneSyncAtMs: Long?,
-    val items: List<WearMutationEnvelopeDto>
+    @SerializedName("batchId") val batchId: String,
+    @SerializedName("profileId") val profileId: String,
+    @SerializedName("watchBindingEpoch") val watchBindingEpoch: Long,
+    @SerializedName("sentAtMs") val sentAtMs: Long,
+    @SerializedName("lastPhoneSyncAtMs") val lastPhoneSyncAtMs: Long?,
+    @SerializedName("items") val items: List<WearMutationEnvelopeDto>
 )
 
 data class WearProfileSnapshotDto(
-    val snapshotId: String,
-    val profileId: String,
-    val profileName: String,
-    val watchBindingEpoch: Long,
-    val unitSystem: CoreUnitSystem,
-    val dailyWaterTargetMl: Int,
-    val weeklyWorkoutTarget: Int,
-    val generatedAtMs: Long,
-    val presets: List<WearWorkoutPresetDto> = emptyList(),
-    val recentWaterLogs: List<WearWaterRecordDto> = emptyList(),
-    val recentJournalEntries: List<WearJournalRecordDto> = emptyList(),
-    val completedWorkouts: List<WearWorkoutSessionDto> = emptyList()
+    @SerializedName("snapshotId") val snapshotId: String,
+    @SerializedName("profileId") val profileId: String,
+    @SerializedName("profileName") val profileName: String,
+    @SerializedName("watchBindingEpoch") val watchBindingEpoch: Long,
+    @SerializedName("unitSystem") val unitSystem: CoreUnitSystem,
+    @SerializedName("dailyWaterTargetMl") val dailyWaterTargetMl: Int,
+    @SerializedName("weeklyWorkoutTarget") val weeklyWorkoutTarget: Int,
+    @SerializedName("generatedAtMs") val generatedAtMs: Long,
+    @SerializedName("presets") val presets: List<WearWorkoutPresetDto> = emptyList(),
+    @SerializedName("recentWaterLogs") val recentWaterLogs: List<WearWaterRecordDto> = emptyList(),
+    @SerializedName("recentJournalEntries") val recentJournalEntries: List<WearJournalRecordDto> = emptyList(),
+    @SerializedName("completedWorkouts") val completedWorkouts: List<WearWorkoutSessionDto> = emptyList()
 )
 
 data class WearCacheResetDto(
-    val profileId: String,
-    val profileName: String,
-    val watchBindingEpoch: Long,
-    val issuedAtMs: Long
+    @SerializedName("profileId") val profileId: String,
+    @SerializedName("profileName") val profileName: String,
+    @SerializedName("watchBindingEpoch") val watchBindingEpoch: Long,
+    @SerializedName("issuedAtMs") val issuedAtMs: Long
 )
 
 data class WearBatchAckDto(
-    val batchId: String,
-    val watchBindingEpoch: Long,
-    val acceptedCount: Int = 0,
-    val quarantinedSkewCount: Int = 0,
-    val duplicateIgnored: Boolean = false,
-    val epochRejected: Boolean = false,
-    val requiresCacheReset: Boolean = false,
-    val acknowledgedAtMs: Long
+    @SerializedName("batchId") val batchId: String,
+    @SerializedName("watchBindingEpoch") val watchBindingEpoch: Long,
+    @SerializedName("acceptedCount") val acceptedCount: Int = 0,
+    @SerializedName("quarantinedSkewCount") val quarantinedSkewCount: Int = 0,
+    @SerializedName("duplicateIgnored") val duplicateIgnored: Boolean = false,
+    @SerializedName("epochRejected") val epochRejected: Boolean = false,
+    @SerializedName("requiresCacheReset") val requiresCacheReset: Boolean = false,
+    @SerializedName("acknowledgedAtMs") val acknowledgedAtMs: Long
 )

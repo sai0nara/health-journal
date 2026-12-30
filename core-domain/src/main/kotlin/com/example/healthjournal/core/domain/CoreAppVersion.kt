@@ -91,6 +91,19 @@ object CoreAppVersion {
         timestamp: String
     ): String = formatArtifactFileName("wear", buildType, major, minor, patch, timestamp)
 
+    fun formatApkBuildLabel(
+        major: Int,
+        minor: Int,
+        patch: Int,
+        timestamp: String
+    ): String {
+        require(APK_TIMESTAMP_REGEX.matches(timestamp)) {
+            "timestamp must match yyyyMMdd-HHmm, got '$timestamp'"
+        }
+        val apkVersion = formatApkVersionName(major, minor, patch)
+        return "v$apkVersion-$timestamp"
+    }
+
     private fun formatArtifactFileName(
         prefix: String,
         buildType: String,
@@ -100,11 +113,8 @@ object CoreAppVersion {
         timestamp: String
     ): String {
         require(buildType.isNotBlank()) { "buildType must not be blank" }
-        require(APK_TIMESTAMP_REGEX.matches(timestamp)) {
-            "timestamp must match yyyyMMdd-HHmm, got '$timestamp'"
-        }
-        val apkVersion = formatApkVersionName(major, minor, patch)
-        return "$prefix-$buildType-v$apkVersion-$timestamp.apk"
+        val label = formatApkBuildLabel(major, minor, patch, timestamp)
+        return "$prefix-$buildType-$label.apk"
     }
 
     private fun readRequiredComponent(props: Properties, key: String, range: IntRange): Int {

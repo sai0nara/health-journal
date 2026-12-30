@@ -338,16 +338,30 @@ class PhoneWearSyncProcessor(
         )
         store.upsertWorkoutSession(session)
 
-        // Deterministic linked #Exercises JournalEntry (FR-14)
-        val durationMin = (dto.elapsedSeconds / 60L).toInt().coerceAtLeast(1)
-        val summaryText = CoreWorkoutDomain.formatSummaryLine(durationMin, dto.calories ?: 0.0)
-        val label = dto.routineName?.takeIf { it.isNotBlank() } ?: dto.type
+        val coreExercises: List<com.example.healthjournal.core.domain.CoreStrengthExercise> = dto.setMatrixJson?.let { raw ->
+            runCatching {
+                com.google.gson.Gson()
+                    .fromJson(raw, Array<com.example.healthjournal.core.domain.CoreStrengthExercise>::class.java)
+                    ?.toList()
+            }.getOrNull()
+        }?.takeIf { it.isNotEmpty() } ?: toCoreExercises(parsedSetMatrix)
+        val description = CoreWorkoutDomain.formatWorkoutJournalDescription(
+            type = dto.type,
+            elapsedSeconds = dto.elapsedSeconds,
+            caloriesKcal = dto.calories ?: 0.0,
+            routineName = dto.routineName,
+            warmupName = dto.warmupName,
+            warmupDurationSeconds = dto.warmupDurationSeconds,
+            warmupOutcome = dto.warmupOutcome,
+            exercises = coreExercises,
+            notes = dto.notes
+        )
         store.upsertJournalEntry(
             entry = JournalEntry(
                 entry_id = CoreWorkoutDomain.linkedJournalEntryId(dto.sessionId),
                 timestamp = checked.timestampMs,
                 lastModified = checked.lastModifiedMs,
-                description = "$label — $summaryText",
+                description = description,
                 heart_rate_avg = dto.meanHeartRateBpm,
                 isArchived = false,
                 isSynced = false,
@@ -364,5 +378,31 @@ class PhoneWearSyncProcessor(
         data class Accepted(val session: WorkoutSession) : WorkoutOutcome
         data object QuarantinedSkew : WorkoutOutcome
         data object Ignored : WorkoutOutcome
+    }
+
+    companion object {
+        fun toCoreExercises(
+            matrix: List<com.example.healthjournal.domain.StrengthExercise>?
+        ): List<com.example.healthjournal.core.domain.CoreStrengthExercise> =
+            matrix.orEmpty().map { ex ->
+                com.example.healthjournal.core.domain.CoreStrengthExercise(
+                    id = ex.id,
+                    name = ex.name,
+                    sets = ex.sets.map { st ->
+                        com.example.healthjournal.core.domain.CoreStrengthSet(
+                            id = st.id,
+                            kg = st.kg,
+                            reps = st.reps,
+                            rpe = st.rpe,
+                            completed = st.completed
+                        )
+                    },
+                    targetSets = ex.targetSets,
+                    targetReps = ex.targetReps,
+                    targetWeightKg = ex.targetWeightKg,
+                    restSeconds = ex.restSeconds,
+                    exerciseId = ex.exerciseId
+                )
+            }
     }
 }

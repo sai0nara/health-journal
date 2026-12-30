@@ -101,4 +101,19 @@ class VitalEntryViewModelTest {
         assertEquals(98, vm.uiState.value.spo2)
         assertTrue(vm.save() is CaptureWriteResult.Success)
     }
+
+    @Test
+    fun clearCategory_discardsUnsavedDraftWithoutWrites() = runTest {
+        val (vm, cStore, qStore) = fixture(CoreUnitSystem.METRIC)
+        vm.selectCategory(CoreVitalCategory.BLOOD_PRESSURE)
+        vm.toggleStepSize()
+        vm.stepActiveValue(-5) // 120 -> 70 (triggers BP_RELATION error)
+        assertEquals(VitalEntryError.BP_RELATION, vm.uiState.value.error)
+
+        vm.clearCategory()
+        assertNull(vm.uiState.value.selectedCategory)
+        assertEquals(VitalEntryError.NONE, vm.uiState.value.error)
+        assertTrue(cStore.journalEntries.isEmpty())
+        assertEquals(0, qStore.getQueueCount())
+    }
 }

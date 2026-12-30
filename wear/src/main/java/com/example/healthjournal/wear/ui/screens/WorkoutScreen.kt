@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.healthjournal.core.domain.CoreUnitConverter
 import com.example.healthjournal.core.domain.CoreUnitSystem
+import com.example.healthjournal.core.domain.CoreWarmupOutcome
 import com.example.healthjournal.core.domain.CoreWorkoutType
 import com.example.healthjournal.wear.R
 import com.example.healthjournal.wear.ui.components.WearActionChip
@@ -144,11 +145,29 @@ fun WorkoutScreen(
             }
 
             WorkoutRunnerStage.WARMUP -> {
+                val hrValue = state.liveHeartRateBpm?.toString() ?: "—"
                 item {
                     BasicText(
                         text = state.warmupName ?: stringResource(R.string.wear_workouts_title),
                         style = TextStyle(color = WearColors.Workouts, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     )
+                }
+                item {
+                    BasicText(
+                        text = stringResource(R.string.wear_workout_hr_label, hrValue),
+                        style = TextStyle(color = WearColors.Vitals, fontSize = 11.sp),
+                        modifier = Modifier.testTag("wear_workout_live_hr")
+                    )
+                }
+                if (state.sensorStatus == ExerciseSensorStatus.DISABLED_OR_DENIED) {
+                    item {
+                        WearActionChip(
+                            label = stringResource(R.string.wear_workout_enable_sensors),
+                            accentColor = WearColors.TextSecondary,
+                            onClick = onRequestBodySensors,
+                            testTagValue = "wear_workout_enable_sensors"
+                        )
+                    }
                 }
                 item {
                     BasicText(
@@ -288,11 +307,29 @@ fun WorkoutScreen(
             }
 
             WorkoutRunnerStage.REST -> {
+                val hrValue = state.liveHeartRateBpm?.toString() ?: "—"
                 item {
                     BasicText(
                         text = stringResource(R.string.wear_workout_rest_title),
                         style = TextStyle(color = WearColors.Water, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     )
+                }
+                item {
+                    BasicText(
+                        text = stringResource(R.string.wear_workout_hr_label, hrValue),
+                        style = TextStyle(color = WearColors.Vitals, fontSize = 11.sp),
+                        modifier = Modifier.testTag("wear_workout_live_hr")
+                    )
+                }
+                if (state.sensorStatus == ExerciseSensorStatus.DISABLED_OR_DENIED) {
+                    item {
+                        WearActionChip(
+                            label = stringResource(R.string.wear_workout_enable_sensors),
+                            accentColor = WearColors.TextSecondary,
+                            onClick = onRequestBodySensors,
+                            testTagValue = "wear_workout_enable_sensors"
+                        )
+                    }
                 }
                 item {
                     BasicText(
@@ -330,7 +367,20 @@ fun WorkoutScreen(
                 if (sum != null) {
                     item {
                         BasicText(
-                            text = stringResource(R.string.wear_workout_summary_stats, sum.durationMinutes, sum.completedSets, sum.caloriesKcal.roundToInt()),
+                            text = sum.label,
+                            style = TextStyle(color = WearColors.TextPrimary, fontSize = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                            modifier = Modifier.testTag("wear_workout_summary_label")
+                        )
+                    }
+                    item {
+                        val clock = formatClock(sum.elapsedSeconds)
+                        val statsText = if (sum.totalPlannedSets > 0) {
+                            "$clock · ${sum.completedSets}/${sum.totalPlannedSets} · ${sum.caloriesKcal.roundToInt()} kcal"
+                        } else {
+                            "$clock · ${sum.caloriesKcal.roundToInt()} kcal"
+                        }
+                        BasicText(
+                            text = statsText,
                             style = TextStyle(color = WearColors.TextPrimary, fontSize = 12.sp, textAlign = TextAlign.Center),
                             modifier = Modifier.testTag("wear_workout_summary_stats")
                         )
@@ -340,6 +390,76 @@ fun WorkoutScreen(
                             BasicText(
                                 text = stringResource(R.string.wear_workout_summary_avg_hr, sum.meanHeartRateBpm),
                                 style = TextStyle(color = WearColors.Vitals, fontSize = 12.sp)
+                            )
+                        }
+                    }
+                    if (sum.tonnageKg > 0.0) {
+                        item {
+                            val tonnageText = if (state.unitSystem == CoreUnitSystem.IMPERIAL) {
+                                stringResource(
+                                    R.string.wear_workout_summary_tonnage_imperial,
+                                    CoreUnitConverter.formatDouble(CoreUnitConverter.kgToLbs(sum.tonnageKg))
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.wear_workout_summary_tonnage_metric,
+                                    CoreUnitConverter.formatDouble(sum.tonnageKg)
+                                )
+                            }
+                            BasicText(
+                                text = tonnageText,
+                                style = TextStyle(color = WearColors.TextSecondary, fontSize = 11.sp, textAlign = TextAlign.Center),
+                                modifier = Modifier.testTag("wear_workout_summary_tonnage")
+                            )
+                        }
+                    }
+                    if (!sum.warmupName.isNullOrBlank() && sum.warmupDurationSeconds > 0) {
+                        item {
+                            val warmupRes = if (sum.warmupOutcome == CoreWarmupOutcome.COMPLETED) {
+                                R.string.wear_workout_summary_warmup_completed
+                            } else {
+                                R.string.wear_workout_summary_warmup_skipped
+                            }
+                            BasicText(
+                                text = stringResource(warmupRes, sum.warmupName),
+                                style = TextStyle(color = WearColors.TextSecondary, fontSize = 11.sp, textAlign = TextAlign.Center),
+                                modifier = Modifier.testTag("wear_workout_summary_warmup")
+                            )
+                        }
+                    }
+                    sum.exercises.forEachIndexed { index, exercise ->
+                        item {
+                            val planned = (exercise.targetSets ?: exercise.sets.size).coerceAtLeast(1)
+                            val completed = exercise.sets.mapIndexedNotNull { sIdx, set ->
+                                if (set.completed) (sIdx + 1) to set else null
+                            }
+                            val formatWeight = { kg: Double, reps: Int ->
+                                if (kg > 0.0) {
+                                    val w = if (state.unitSystem == CoreUnitSystem.IMPERIAL) {
+                                        "${CoreUnitConverter.formatDouble(CoreUnitConverter.kgToLbs(kg))} lb"
+                                    } else {
+                                        "${CoreUnitConverter.formatDouble(kg)} kg"
+                                    }
+                                    "$w × $reps"
+                                } else {
+                                    "$reps reps"
+                                }
+                            }
+                            val detail = if (completed.isNotEmpty()) {
+                                completed.joinToString(", ") { (num, set) -> "S$num ${formatWeight(set.kg, set.reps)}" }
+                            } else {
+                                val fallbackKg = exercise.targetWeightKg ?: exercise.sets.firstOrNull()?.kg ?: 0.0
+                                val fallbackReps = exercise.targetReps ?: exercise.sets.firstOrNull()?.reps ?: 0
+                                if (fallbackReps > 0) formatWeight(fallbackKg, fallbackReps) else ""
+                            }
+                            val line = buildString {
+                                append("${exercise.name}: ${completed.size}/$planned")
+                                if (detail.isNotEmpty()) append(" · $detail")
+                            }
+                            BasicText(
+                                text = line,
+                                style = TextStyle(color = WearColors.TextPrimary, fontSize = 11.sp, textAlign = TextAlign.Center),
+                                modifier = Modifier.testTag("wear_workout_summary_exercise_$index")
                             )
                         }
                     }

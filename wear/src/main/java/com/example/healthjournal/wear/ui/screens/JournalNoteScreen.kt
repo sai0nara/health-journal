@@ -1,13 +1,21 @@
 package com.example.healthjournal.wear.ui.screens
 
 import android.app.Activity
-import android.app.RemoteInput
 import android.content.Intent
+import android.graphics.Color
 import android.speech.RecognizerIntent
+import android.text.InputType
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -15,7 +23,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.widget.doAfterTextChanged
 import com.example.healthjournal.core.domain.CoreWatchNoteTag
 import com.example.healthjournal.wear.R
 import com.example.healthjournal.wear.ui.components.WearActionChip
@@ -25,39 +36,22 @@ import com.example.healthjournal.wear.ui.theme.WearColors
 import com.example.healthjournal.wear.viewmodel.JournalNoteError
 import com.example.healthjournal.wear.viewmodel.JournalNoteUiState
 
-private const val REMOTE_INPUT_KEY = "note_text_key"
-
 @Composable
 fun JournalNoteScreen(
     state: JournalNoteUiState,
     onTextCaptured: (String?) -> Unit,
     onInputUnavailable: () -> Unit,
     onToggleTag: (CoreWatchNoteTag) -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    onOpenKeyboard: () -> Unit = {},
+    onKeyboardDraftChanged: (String) -> Unit = {},
+    onConfirmKeyboard: () -> Unit = {},
+    onCancelInput: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val inputPrompt = stringResource(R.string.wear_note_input_prompt)
-
-    val remoteInputLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
-            val bundle = RemoteInput.getResultsFromIntent(result.data)
-            val typed = bundle?.getCharSequence(REMOTE_INPUT_KEY)?.toString()
-            onTextCaptured(typed)
-        }
-    }
-
-    val launchKeyboard = {
-        val remoteInput = RemoteInput.Builder(REMOTE_INPUT_KEY)
-            .setLabel(inputPrompt)
-            .build()
-        val intent = Intent("com.google.android.wearable.action.REMOTE_INPUT").apply {
-            putExtra("android.support.wearable.input.extra.REMOTE_INPUTS", arrayOf(remoteInput))
-        }
-        runCatching { remoteInputLauncher.launch(intent) }
-            .onFailure { onInputUnavailable() }
-    }
+    val latestOnDraftChanged by rememberUpdatedState(onKeyboardDraftChanged)
+    val latestOnConfirmKeyboard by rememberUpdatedState(onConfirmKeyboard)
 
     val voiceLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -76,9 +70,9 @@ fun JournalNoteScreen(
         val canHandle = speechIntent.resolveActivity(context.packageManager) != null
         if (canHandle) {
             runCatching { voiceLauncher.launch(speechIntent) }
-                .onFailure { launchKeyboard() }
+                .onFailure { onInputUnavailable() }
         } else {
-            launchKeyboard()
+            onInputUnavailable()
         }
     }
 
@@ -89,7 +83,82 @@ fun JournalNoteScreen(
                 style = TextStyle(color = WearColors.Notes, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             )
         }
-        if (!state.inConfirmStep) {
+        if (state.inKeyboardStep) {
+            item {
+                AndroidView(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .testTag("wear_note_keyboard_input"),
+                    factory = { ctx ->
+                        EditText(ctx).apply {
+                            hint = inputPrompt
+                            setTextColor(Color.WHITE)
+                            setHintTextColor(Color.LTGRAY)
+                            textSize = 14f
+                            minHeight = (48 * ctx.resources.displayMetrics.density).toInt()
+                            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                            imeOptions = EditorInfo.IME_ACTION_DONE
+                            setText(state.draftText)
+                            setSelection(text.length)
+                            doAfterTextChanged { editable ->
+                                latestOnDraftChanged(editable?.toString().orEmpty())
+                            }
+                            setOnEditorActionListener { view, actionId, _ ->
+                                if (actionId == EditorInfo.IME_ACTION_DONE) {
+                                    val imm = ctx.getSystemService(InputMethodManager::class.java)
+                                    imm?.hideSoftInputFromWindow(view.windowToken, 0)
+                                    latestOnConfirmKeyboard()
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
+                            post {
+                                requestFocus()
+                                val imm = ctx.getSystemService(InputMethodManager::class.java)
+                                imm?.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+                            }
+                        }
+                    },
+                    update = { editText ->
+                        if (editText.text.toString() != state.draftText) {
+                            editText.setText(state.draftText)
+                            editText.setSelection(editText.text.length)
+                        }
+                    }
+                )
+            }
+            if (state.showCounter) {
+                item {
+                    BasicText(
+                        text = stringResource(R.string.wear_note_counter, state.trimmedLength),
+                        style = TextStyle(
+                            color = if (state.trimmedLength > 2_000) WearColors.Error else WearColors.Vitals,
+                            fontSize = 11.sp
+                        ),
+                        modifier = Modifier.testTag("wear_note_counter")
+                    )
+                }
+            }
+            item {
+                WearPrimaryButton(
+                    label = stringResource(R.string.wear_note_keyboard_done),
+                    containerColor = WearColors.Notes,
+                    enabled = state.isSaveEnabled,
+                    onClick = onConfirmKeyboard,
+                    testTagValue = "wear_note_keyboard_done"
+                )
+            }
+            item {
+                WearActionChip(
+                    label = stringResource(R.string.wear_note_cancel),
+                    accentColor = WearColors.TextSecondary,
+                    onClick = onCancelInput,
+                    testTagValue = "wear_note_cancel"
+                )
+            }
+        } else if (!state.inConfirmStep) {
             item {
                 WearPrimaryButton(
                     label = stringResource(R.string.wear_note_dictate),
@@ -102,7 +171,7 @@ fun JournalNoteScreen(
                 WearActionChip(
                     label = stringResource(R.string.wear_note_keyboard),
                     accentColor = WearColors.TextPrimary,
-                    onClick = { launchKeyboard() },
+                    onClick = onOpenKeyboard,
                     testTagValue = "wear_note_keyboard"
                 )
             }
@@ -150,6 +219,14 @@ fun JournalNoteScreen(
                     enabled = state.isSaveEnabled,
                     onClick = onSave,
                     testTagValue = "wear_note_save"
+                )
+            }
+            item {
+                WearActionChip(
+                    label = stringResource(R.string.wear_note_cancel),
+                    accentColor = WearColors.TextSecondary,
+                    onClick = onCancelInput,
+                    testTagValue = "wear_note_cancel"
                 )
             }
         }

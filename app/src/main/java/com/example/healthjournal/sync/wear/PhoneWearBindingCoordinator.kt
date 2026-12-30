@@ -127,6 +127,34 @@ class RoomWatchSnapshotDataSource(
                     lastModifiedMs = w.lastModified
                 )
             }
+        val allCompletedSessions = db.workoutSessionDao().getCompletedSessions(profile.id).first()
+        val converters = com.example.healthjournal.data.local.JournalTypeConverters()
+        // Retroactively upgrade legacy one-line watch workout entries created by older APKs.
+        for (s in allCompletedSessions.take(50)) {
+            val linkedId = com.example.healthjournal.core.domain.CoreWorkoutDomain.linkedJournalEntryId(s.session_id)
+            val existingEntry = db.journalDao().getEntryById(profile.id, linkedId) ?: continue
+            if (!existingEntry.description.startsWith("Workout:")) {
+                val upgradedDesc = com.example.healthjournal.core.domain.CoreWorkoutDomain.formatWorkoutJournalDescription(
+                    type = s.type,
+                    elapsedSeconds = s.elapsedSeconds,
+                    caloriesKcal = s.calories ?: 0.0,
+                    routineName = s.routineName,
+                    warmupName = s.warmupName,
+                    warmupDurationSeconds = s.warmupDurationSeconds,
+                    warmupOutcome = s.warmupOutcome,
+                    exercises = PhoneWearSyncProcessor.toCoreExercises(s.setMatrix),
+                    notes = s.notes
+                )
+                db.journalDao().insertEntry(
+                    existingEntry.copy(
+                        description = upgradedDesc,
+                        lastModified = maxOf(existingEntry.lastModified + 1L, generatedAtMs),
+                        isSynced = false,
+                        syncStatus = "PENDING_SYNC"
+                    )
+                )
+            }
+        }
         val recentJournals = db.journalDao().getAllEntriesIncludingArchived(profile.id).first()
             .take(50)
             .map { e ->
@@ -145,7 +173,7 @@ class RoomWatchSnapshotDataSource(
                     isArchived = e.isArchived == true
                 )
             }
-        val completedWorkouts = db.workoutSessionDao().getCompletedSessions(profile.id).first()
+        val completedWorkouts = allCompletedSessions
             .take(25)
             .map { s ->
                 WearWorkoutSessionDto(
@@ -159,6 +187,7 @@ class RoomWatchSnapshotDataSource(
                     targetDurationMin = s.targetDurationMin,
                     calories = s.calories,
                     notes = s.notes,
+                    setMatrixJson = s.setMatrix?.takeIf { it.isNotEmpty() }?.let { converters.fromStrengthExercises(it) },
                     routineName = s.routineName,
                     warmupName = s.warmupName,
                     warmupDurationSeconds = s.warmupDurationSeconds,
