@@ -111,6 +111,6 @@ This file tracks all major tracks for the project. Each track has its own detail
 
 ---
 
-- [~] **Track: Wear OS Smartwatch Companion (implements Docs/prd/smartwatch-companion.md)**
-  *Link: [./tracks/smartwatch_companion_20261223/](./tracks/smartwatch_companion_20261223/)*
+- [x] **Track: Wear OS Smartwatch Companion (implements Docs/prd/smartwatch-companion.md)**
+  *Link: [./archive/smartwatch_companion_20261223/](./archive/smartwatch_companion_20261223/)*
 
