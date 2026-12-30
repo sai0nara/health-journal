@@ -65,3 +65,4 @@ Implements `Docs/prd/smartwatch-companion.md` across 5 TDD phases (`Red -> Green
 ## Phase: Review Fixes
 
 - [x] Task: Apply review suggestions (cross-instance ACK wakeup & synchronous `WearableListenerService` callbacks, atomic 1-slot workout completion with queue-full guard, single focused rotary detent wiring, pure list collection, and full EN/RU standalone workout & custom water localization) `1aa749a`
+- [x] Task: Apply review suggestions (protect queued mutations & preserve workout `meanHeartRateBpm` on snapshot merge, bounded `ChannelClient` reads, phone `connectedNodes` fallback, ellipsized Tile chips, `:wear:assembleDist` CI gate, and `.gitignore` `bin/`) `ee8c7bd`
