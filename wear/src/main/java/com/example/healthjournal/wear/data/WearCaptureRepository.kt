@@ -19,15 +19,14 @@ import com.example.healthjournal.wear.data.local.WearDatabase
 import com.example.healthjournal.wear.data.local.WearEntryTagCrossRef
 import com.example.healthjournal.wear.data.local.WearJournalEntryEntity
 import com.example.healthjournal.wear.data.local.WearWaterLogEntity
+import com.example.healthjournal.wear.surfaces.WearSurfaceDataFormatter
+import com.example.healthjournal.wear.surfaces.WearSurfaceFallbackCache
 import com.example.healthjournal.wear.sync.EnqueueResult
 import com.example.healthjournal.wear.sync.OutboundMutationQueue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
-import java.time.DayOfWeek
-import java.time.Instant
 import java.time.ZoneId
-import java.time.temporal.TemporalAdjusters
 import java.util.UUID
 
 sealed interface CaptureWriteResult {
@@ -156,13 +155,7 @@ class WearCaptureRepository(
         store.observeActiveWaterLogs(profileId, todayLocalDate())
 
     fun observeThisWeekCompletedWorkouts(profileId: String): Flow<Int> {
-        val zone = zoneId()
-        val nowInstant = Instant.ofEpochMilli(nowMs()).atZone(zone)
-        val weekStart = nowInstant.toLocalDate()
-            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-            .atStartOfDay(zone)
-            .toInstant().toEpochMilli()
-        val weekEnd = weekStart + 7L * 24L * 60L * 60L * 1_000L - 1L
+        val (weekStart, weekEnd) = WearSurfaceDataFormatter.isoWeekBoundsMs(nowMs(), zoneId())
         return store.observeCompletedWorkoutCount(profileId, weekStart, weekEnd)
     }
 
@@ -194,6 +187,7 @@ class WearCaptureRepository(
         return when (result) {
             is EnqueueResult.Enqueued -> {
                 store.upsertWaterLog(entry)
+                WearSurfaceFallbackCache.notifyMutation()
                 onLocalMutationCommitted()
                 CaptureWriteResult.Success(entry.id, result.queuedCount)
             }
@@ -216,6 +210,7 @@ class WearCaptureRepository(
         return when (result) {
             is EnqueueResult.Enqueued -> {
                 store.upsertWaterLog(tombstoned)
+                WearSurfaceFallbackCache.notifyMutation()
                 onLocalMutationCommitted()
                 CaptureWriteResult.Success(tombstoned.id, result.queuedCount)
             }
@@ -382,6 +377,7 @@ class WearCaptureRepository(
         return when (val result = queue.enqueue(envelope)) {
             is EnqueueResult.Enqueued -> {
                 store.upsertJournalEntry(entity, tags)
+                WearSurfaceFallbackCache.notifyMutation()
                 onLocalMutationCommitted()
                 CaptureWriteResult.Success(entity.entryId, result.queuedCount)
             }

@@ -1,8 +1,10 @@
 package com.example.healthjournal.wear.surfaces
 
 import android.content.Context
-import com.example.healthjournal.core.domain.CoreHydrationValidation
+import com.example.healthjournal.wear.data.local.WearBindingStateEntity
 import com.example.healthjournal.wear.data.local.WearDatabase
+import com.example.healthjournal.wear.data.local.WearJournalEntryEntity
+import com.example.healthjournal.wear.data.local.WearWaterLogEntity
 import java.time.ZoneId
 
 /** Loads the latest cached summary for Tile and Complication services, degrading safely on error. */
@@ -11,22 +13,26 @@ object WearSurfaceSnapshotLoader {
         context: Context,
         nowMs: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
-    ): TodaySurfaceSummary = runCatching {
-        val db = WearDatabase.getDatabase(context.applicationContext)
-        val cache = db.wearCacheDao()
-        val binding = cache.getBindingState() ?: return@runCatching WearSurfaceDataFormatter.emptyUnpairedSummary()
-        val today = CoreHydrationValidation.captureLocalDate(nowMs, zoneId)
-        val waterLogs = cache.getActiveWaterLogsForDate(binding.boundProfileId, today)
-        val (weekStart, weekEnd) = WearSurfaceDataFormatter.isoWeekBoundsMs(nowMs, zoneId)
-        val completedWorkouts = cache.getCompletedWorkoutCountInRange(binding.boundProfileId, weekStart, weekEnd)
-        val journals = cache.getAllJournalEntries(binding.boundProfileId)
-        WearSurfaceDataFormatter.buildSummary(
-            binding = binding,
-            todayWaterLogs = waterLogs,
-            weekCompletedWorkouts = completedWorkouts,
-            journalEntries = journals,
-            todayLocalDate = today,
-            zoneId = zoneId
-        )
-    }.getOrElse { WearSurfaceDataFormatter.emptyUnpairedSummary() }
+    ): TodaySurfaceSummary {
+        val dataSource = object : WearSurfaceDataSource {
+            private val cache by lazy { WearDatabase.getDatabase(context.applicationContext).wearCacheDao() }
+
+            override suspend fun getBindingState(): WearBindingStateEntity? = cache.getBindingState()
+
+            override suspend fun getActiveWaterLogsForDate(
+                profileId: String,
+                localDate: String
+            ): List<WearWaterLogEntity> = cache.getActiveWaterLogsForDate(profileId, localDate)
+
+            override suspend fun getCompletedWorkoutCountInRange(
+                profileId: String,
+                startMs: Long,
+                endMs: Long
+            ): Int = cache.getCompletedWorkoutCountInRange(profileId, startMs, endMs)
+
+            override suspend fun getAllJournalEntries(profileId: String): List<WearJournalEntryEntity> =
+                cache.getAllJournalEntries(profileId)
+        }
+        return WearSurfaceSnapshotResolver.load(dataSource = dataSource, nowMs = nowMs, zoneId = zoneId)
+    }
 }

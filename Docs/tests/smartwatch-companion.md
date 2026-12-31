@@ -1,8 +1,8 @@
 # Wear OS Smartwatch Companion — Test Cases
 
-> Maps the PRD acceptance criteria (`AC-1`–`AC-16`) and PSD edge cases to JVM unit, Compose UI, Room migration, and QA pipeline artifacts across `:core-domain`, `:wear`, and `:app`.
+> Maps the PRD acceptance criteria (`AC-1`–`AC-17`) and PSD edge cases to JVM unit, Compose UI, Room migration, and QA pipeline artifacts across `:core-domain`, `:wear`, and `:app`.
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Automated coverage
 
@@ -21,7 +21,8 @@ Last updated: 2026-12-30
 | `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/workout/WorkoutSensorPolicyTest.kt` | Legacy `BODY_SENSORS` vs API 36 `READ_HEART_RATE`, `ACTIVITY_RECOGNITION` calorie gating, BPM sanitization |
 | `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/workout/WorkoutRunnerReducerTest.kt` | Warm-up, set progression, rest timer, ambient, local-only isolation, crash recovery |
 | `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/viewmodel/WorkoutViewModelTest.kt` | Sensor start/stop, fallback calories, haptic trigger, Room checkpoints |
-| `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/surfaces/WearSurfaceDataFormatterTest.kt` | Unpaired fallbacks, metric/imperial formatting, BP priority, refresh hook |
+| `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/surfaces/WearSurfaceDataFormatterTest.kt` | Unpaired fallbacks, paired `0` counters, target bounds (`1..15_000 ml`, `1..14`), DST-safe ISO week, BP priority & tie-breaking, `WearSurfaceFallbackCache`, freshness range, refresh hook |
+| `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/surfaces/WearGlanceableSurfacesP0Test.kt` | Area 4 P0 suite (`TC-002`, `TC-003`, `TC-007`, `TC-008`, `TC-020`, `TC-033`, `TC-034`) over `WearGlanceableSurfacesPage` |
 | `:wear` Compose UI | `wear/src/androidTest/java/com/example/healthjournal/wear/ui/WearCaptureScreensTest.kt` | Round `192`/`227 dp` & square `200x240 dp` capture screens |
 | `:wear` Compose UI | `wear/src/androidTest/java/com/example/healthjournal/wear/ui/WearWorkoutScreenTest.kt` | Empty presets, denied HR fallback, ambient monochrome layout |
 | `:wear` Compose UI | `wear/src/androidTest/java/com/example/healthjournal/wear/ui/WearDeepLinkNavigationTest.kt` | Tile/Complication deep-link routing (`WATER`, `WORKOUTS`, `VITALS`) |
@@ -53,6 +54,7 @@ Last updated: 2026-12-30
 | T-14 | Offline dual-device workouts & retry (`AC-14`) | Both devices offline complete workouts | Reconnect and deliver watch batch twice | Both sessions kept; 1 linked entry; idempotent ACK; at-most-once HC write |
 | T-15 | `watchBindingEpoch` fence (`AC-15`) | Bound at epoch `4` | Archive/delete/restore bound profile | Epoch bumps to `5`; stale/corrupt epochs rejected with `CACHE_RESET` |
 | T-16 | Clock skew, queue cap, note bound & BP seed (`AC-16`) | Inbound skew + queue `800`/`1,000` + `2,001` chars | Execute batch & UI boundaries | Small skew clamped, extreme quarantined; `800` warns, `1,000` blocks; BP seeds `120/80` Skip HR |
+| T-17 | Surface bounds, clamping, tie-breaking, DST week & fallback cache (`AC-17`) | Paired/unpaired Tile & Complications, DST weeks, tied vitals, invalid targets | Format summaries, trigger `CACHE_RESET`, simulate read failure | Zero-mutation taps; paired `0` counters & `2_000`/`4` fallbacks; over-goal clamps `RANGED_VALUE` only; deterministic BP/tie precedence; `CACHE_RESET` clears fallback cache; freshness `1,800,000 ms` |
 
 ## Manual checks
 
@@ -68,6 +70,7 @@ Last updated: 2026-12-30
 - `qa-artifacts/2026-12-23-smartwatch-companion/` — QA Area 1 (Platform, Multi-APK, Sync & Profile Fencing).
 - `qa-artifacts/2026-12-24-smartwatch-companion-capture-surfaces/` — QA Area 2 (Hydration, Vitals & Notes).
 - `qa-artifacts/2026-12-24-smartwatch-companion-workouts/` — QA Area 3 (Workout Execution, Health Services & Health Connect).
+- `qa-artifacts/2026-12-31-smartwatch-companion-surfaces/` — QA Area 4 (Today Summary Tile & Watch Face Complications).
 - [[unit-tests]] and [[instrumented]].
 
 ## Sources

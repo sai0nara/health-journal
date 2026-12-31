@@ -223,7 +223,194 @@ class WearSurfaceDataFormatterTest {
     }
 
     @Test
-    fun tileFreshnessInterval_satisfiesBatteryGuardrailMinimum30Min() {
-        assertTrue(WearSurfaceDataFormatter.TILE_FRESHNESS_INTERVAL_MS >= 30L * 60L * 1_000L)
+    fun tileFreshnessInterval_satisfiesBatteryAndStalenessGuardrails() {
+        assertEquals(30L * 60L * 1_000L, WearSurfaceDataFormatter.TILE_FRESHNESS_INTERVAL_MS)
+        assertTrue(
+            WearSurfaceDataFormatter.TILE_FRESHNESS_INTERVAL_MS in
+                WearSurfaceDataFormatter.MIN_TILE_FRESHNESS_INTERVAL_MS..WearSurfaceDataFormatter.MAX_TILE_FRESHNESS_INTERVAL_MS
+        )
+    }
+
+    @Test
+    fun pairedZeroReadingsAndTargetBounds_renderExplicitZeroAndClampOutOfRangeTargets() {
+        val metricZero = WearSurfaceDataFormatter.buildSummary(
+            binding = binding(unitSystem = CoreUnitSystem.METRIC, waterTargetMl = 0, workoutTarget = 0),
+            todayWaterLogs = emptyList(),
+            weekCompletedWorkouts = 0,
+            journalEntries = emptyList(),
+            todayLocalDate = todayStr,
+            zoneId = utc
+        )
+        assertTrue(metricZero.isPaired)
+        assertEquals(2_000, metricZero.hydrationTargetMl)
+        assertEquals("0 / 2000 ml", metricZero.hydrationText)
+        assertEquals("0ml", metricZero.hydrationShortText)
+        assertEquals(0f, metricZero.hydrationProgressRatio, 0.001f)
+        assertEquals(4, metricZero.workoutsTarget)
+        assertEquals("0 / 4", metricZero.workoutsText)
+        assertEquals("0/4", metricZero.workoutsShortText)
+        assertEquals(0f, metricZero.workoutsProgressRatio, 0.001f)
+        assertEquals("—", metricZero.latestVitalText)
+
+        val imperialZeroAndOverMax = WearSurfaceDataFormatter.buildSummary(
+            binding = binding(unitSystem = CoreUnitSystem.IMPERIAL, waterTargetMl = 15_001, workoutTarget = 15),
+            todayWaterLogs = emptyList(),
+            weekCompletedWorkouts = 0,
+            journalEntries = emptyList(),
+            todayLocalDate = todayStr,
+            zoneId = utc
+        )
+        assertEquals(2_000, imperialZeroAndOverMax.hydrationTargetMl)
+        assertEquals("0 / 67.6 fl oz", imperialZeroAndOverMax.hydrationText)
+        assertEquals("0oz", imperialZeroAndOverMax.hydrationShortText)
+        assertEquals(4, imperialZeroAndOverMax.workoutsTarget)
+        assertEquals("0 / 4", imperialZeroAndOverMax.workoutsText)
+        assertEquals("0/4", imperialZeroAndOverMax.workoutsShortText)
+
+        val boundaryTargets = WearSurfaceDataFormatter.buildSummary(
+            binding = binding(unitSystem = CoreUnitSystem.METRIC, waterTargetMl = 1, workoutTarget = 1),
+            todayWaterLogs = emptyList(),
+            weekCompletedWorkouts = 0,
+            journalEntries = emptyList(),
+            todayLocalDate = todayStr,
+            zoneId = utc
+        )
+        assertEquals(1, boundaryTargets.hydrationTargetMl)
+        assertEquals(1, boundaryTargets.workoutsTarget)
+
+        val maxBoundaryTargets = WearSurfaceDataFormatter.buildSummary(
+            binding = binding(unitSystem = CoreUnitSystem.METRIC, waterTargetMl = 15_000, workoutTarget = 14),
+            todayWaterLogs = emptyList(),
+            weekCompletedWorkouts = 0,
+            journalEntries = emptyList(),
+            todayLocalDate = todayStr,
+            zoneId = utc
+        )
+        assertEquals(15_000, maxBoundaryTargets.hydrationTargetMl)
+        assertEquals(14, maxBoundaryTargets.workoutsTarget)
+    }
+
+    @Test
+    fun isoWeekBounds_respectsDstSpringForwardAndFallBackInLocalZone() {
+        val ny = ZoneId.of("America/New_York")
+        // Spring forward week: Sunday 2026-03-08 is a 23-hour day (ends Monday 2026-03-09 00:00 EDT)
+        val springSampleMs = Instant.parse("2026-03-04T15:00:00Z").toEpochMilli()
+        val (springStart, springEnd) = WearSurfaceDataFormatter.isoWeekBoundsMs(springSampleMs, ny)
+        assertEquals(LocalDate.of(2026, 3, 2), Instant.ofEpochMilli(springStart).atZone(ny).toLocalDate())
+        assertEquals(LocalDate.of(2026, 3, 8), Instant.ofEpochMilli(springEnd).atZone(ny).toLocalDate())
+        assertEquals(23, Instant.ofEpochMilli(springEnd).atZone(ny).hour)
+        assertEquals(59, Instant.ofEpochMilli(springEnd).atZone(ny).minute)
+        assertEquals(7L * 24L * 60L * 60L * 1_000L - 60L * 60L * 1_000L - 1L, springEnd - springStart)
+
+        // Fall back week: Sunday 2026-11-01 is a 25-hour day (ends Monday 2026-11-02 00:00 EST)
+        val fallSampleMs = Instant.parse("2026-10-28T15:00:00Z").toEpochMilli()
+        val (fallStart, fallEnd) = WearSurfaceDataFormatter.isoWeekBoundsMs(fallSampleMs, ny)
+        assertEquals(LocalDate.of(2026, 10, 26), Instant.ofEpochMilli(fallStart).atZone(ny).toLocalDate())
+        assertEquals(LocalDate.of(2026, 11, 1), Instant.ofEpochMilli(fallEnd).atZone(ny).toLocalDate())
+        assertEquals(23, Instant.ofEpochMilli(fallEnd).atZone(ny).hour)
+        assertEquals(59, Instant.ofEpochMilli(fallEnd).atZone(ny).minute)
+        assertEquals(7L * 24L * 60L * 60L * 1_000L + 60L * 60L * 1_000L - 1L, fallEnd - fallStart)
+    }
+
+    @Test
+    fun latestVital_omitsOptionalHrOnTodayBpAndBreaksSameTimestampTiesDeterministically() {
+        val bpWithHr = WearJournalEntryEntity(
+            entryId = "bp1",
+            profileId = "p1",
+            timestampMs = todayMs,
+            lastModifiedMs = todayMs,
+            description = "BP+HR",
+            bpSystolic = 122.0,
+            bpDiastolic = 78.0,
+            heartRateAvg = 74
+        )
+        val bpSummary = WearSurfaceDataFormatter.buildSummary(
+            binding = binding(),
+            todayWaterLogs = emptyList(),
+            weekCompletedWorkouts = 0,
+            journalEntries = listOf(bpWithHr),
+            todayLocalDate = todayStr,
+            zoneId = utc
+        )
+        assertEquals("122/78 mmHg", bpSummary.latestVitalText)
+
+        // Tied yesterday timestamp across all categories: BP > HR > Glucose > Temp > SpO2
+        val spo2 = WearJournalEntryEntity("a_spo2", "p1", yesterdayMs, yesterdayMs, "S", spo2Percent = 98)
+        val temp = WearJournalEntryEntity("b_temp", "p1", yesterdayMs, yesterdayMs, "T", bodyTemperatureC = 36.7)
+        val gluc = WearJournalEntryEntity("c_gluc", "p1", yesterdayMs, yesterdayMs, "G", bloodGlucoseMmol = 5.5)
+        val hr = WearJournalEntryEntity("d_hr", "p1", yesterdayMs, yesterdayMs, "H", heartRateAvg = 66)
+        val bp = WearJournalEntryEntity("z_bp", "p1", yesterdayMs, yesterdayMs, "B", bpSystolic = 115.0, bpDiastolic = 75.0)
+
+        assertEquals(
+            "115/75 mmHg",
+            WearSurfaceDataFormatter.buildSummary(binding(), emptyList(), 0, listOf(spo2, temp, gluc, hr, bp), todayStr, utc).latestVitalText
+        )
+        assertEquals(
+            "66 bpm",
+            WearSurfaceDataFormatter.buildSummary(binding(), emptyList(), 0, listOf(spo2, temp, gluc, hr), todayStr, utc).latestVitalText
+        )
+        assertEquals(
+            "5.5 mmol/L",
+            WearSurfaceDataFormatter.buildSummary(binding(), emptyList(), 0, listOf(spo2, temp, gluc), todayStr, utc).latestVitalText
+        )
+        assertEquals(
+            "36.7 °C",
+            WearSurfaceDataFormatter.buildSummary(binding(), emptyList(), 0, listOf(spo2, temp), todayStr, utc).latestVitalText
+        )
+        assertEquals(
+            "98%",
+            WearSurfaceDataFormatter.buildSummary(binding(), emptyList(), 0, listOf(spo2), todayStr, utc).latestVitalText
+        )
+
+        // Same category & timestamp: lastModifiedMs DESC, then entryId ASC
+        val hrOlderMod = WearJournalEntryEntity("a_hr", "p1", yesterdayMs, yesterdayMs + 10L, "H1", heartRateAvg = 60)
+        val hrNewerMod = WearJournalEntryEntity("z_hr", "p1", yesterdayMs, yesterdayMs + 20L, "H2", heartRateAvg = 72)
+        assertEquals(
+            "72 bpm",
+            WearSurfaceDataFormatter.buildSummary(binding(), emptyList(), 0, listOf(hrOlderMod, hrNewerMod), todayStr, utc).latestVitalText
+        )
+        val hrTieB = WearJournalEntryEntity("b_hr", "p1", yesterdayMs, yesterdayMs + 20L, "HB", heartRateAvg = 80)
+        val hrTieA = WearJournalEntryEntity("a_hr", "p1", yesterdayMs, yesterdayMs + 20L, "HA", heartRateAvg = 64)
+        assertEquals(
+            "64 bpm",
+            WearSurfaceDataFormatter.buildSummary(binding(), emptyList(), 0, listOf(hrTieB, hrTieA), todayStr, utc).latestVitalText
+        )
+    }
+
+    @Test
+    fun fallbackCache_returnsCachedBoundSummaryAndClearsWithoutCrossProfileLeak() {
+        WearSurfaceFallbackCache.clear()
+        val p1Binding = binding(waterTargetMl = 2_000, workoutTarget = 4).copy(boundProfileId = "child", watchBindingEpoch = 2L)
+        val p1Summary = WearSurfaceDataFormatter.buildSummary(
+            binding = p1Binding,
+            todayWaterLogs = listOf(WearWaterLogEntity("w1", "child", todayStr, todayMs, todayMs, 500, null, todayMs)),
+            weekCompletedWorkouts = 1,
+            journalEntries = emptyList(),
+            todayLocalDate = todayStr,
+            zoneId = utc
+        )
+        WearSurfaceFallbackCache.recordHealthy("child", 2L, p1Summary)
+
+        // Paired exception with matching cache serves cached summary (R1 RC4)
+        val degradedCached = WearSurfaceFallbackCache.resolveOnFailure(p1Binding)
+        assertEquals("500 / 2000 ml", degradedCached.hydrationText)
+        assertTrue(degradedCached.isPaired)
+
+        // Profile/epoch mismatch must NOT leak prior profile data (T19)
+        val p2Binding = p1Binding.copy(boundProfileId = "me", watchBindingEpoch = 3L)
+        val degradedMismatch = WearSurfaceFallbackCache.resolveOnFailure(p2Binding)
+        assertTrue(degradedMismatch.isPaired)
+        assertEquals("—", degradedMismatch.hydrationText)
+        assertEquals("—", degradedMismatch.workoutsText)
+
+        // Explicit clear() leaves paired uncached degrading to paired "—" (RC5) and unpaired to unpaired "—" (RC2)
+        WearSurfaceFallbackCache.clear()
+        val degradedUncached = WearSurfaceFallbackCache.resolveOnFailure(p1Binding)
+        assertTrue(degradedUncached.isPaired)
+        assertEquals("—", degradedUncached.hydrationText)
+
+        val unpairedFallback = WearSurfaceFallbackCache.resolveOnFailure(null)
+        assertFalse(unpairedFallback.isPaired)
+        assertEquals("—", unpairedFallback.hydrationText)
     }
 }

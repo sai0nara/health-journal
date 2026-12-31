@@ -2,7 +2,7 @@
 
 > Multi-module architecture (`:app`, `:core-domain`, `:wear`), bidirectional Wearable Data Layer sync with `watchBindingEpoch` fencing, offline-first watch capture and MVI workout execution, single-producer Health Connect writes, and glanceable Today Tile/Complications on vendor-neutral Wear OS 3.0+.
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Overview
 
@@ -21,7 +21,7 @@ Zero Samsung/Galaxy SDKs or OEM `<uses-feature>` filters exist in `:wear` or `:c
 - **Profile Fencing (`watchBindingEpoch`):** `WatchBindingSettings` DataStore stores the single bound profile and monotonic epoch. `PhoneWearBindingCoordinator` advances the epoch and emits `CACHE_RESET` + fresh snapshot on manual profile switches, profile archive/delete (`ProfileRepository.kt`, `SyncWorker.kt`), and backup restore (`RestoreWorker.kt`).
 - **Capture & Workout State:** `WearCaptureRepository` + Compose ViewModels drive `WatchHomeScreen` (including an always-enabled `About` chip and compact `BuildConfig.APK_BUILD_LABEL` footer, e.g. `v1.2-20261230-1111`, routing to `WearAboutScreen` at `WearRoutes.ABOUT`, which exposes `APK_BUILD_LABEL`, `VERSION_NAME`, `VERSION_CODE`, `BUILD_TIMESTAMP`, and `BUILD_TYPE`), `HydrationScreen`, `VitalEntryScreen` (with explicit `Cancel` actions on both category picker and entry steps), and `JournalNoteScreen` (separate `RecognizerIntent` voice capture and native `EditText` Wear OS IME keyboard editor) over round and square viewports (`192..480 dp`, `>= 48x48 dp` tap targets, `24 dp` rotary detent). `WorkoutRunnerReducer` + `WorkoutViewModel` run workouts strictly locally in `ACTIVE`/`PAUSED`/`DISCARDED` states (Room crash recovery), emitting sync mutations only on `COMPLETED` alongside deterministic `"workout_entry_${session_id}"` `#Exercises` entries formatted via `CoreWorkoutDomain.formatWorkoutJournalDescription` (type header, warm-up outcome, routine name, and performed sets with dual-unit weights/reps). Heart-rate sensing uses a vendor-neutral two-tier pipeline (`WorkoutSensorPolicy`): Health Services `ExerciseClient` (`CALORIES_TOTAL` gated by `ACTIVITY_RECOGNITION`) plus AOSP `SensorManager` `Sensor.TYPE_HEART_RATE` fallback, auto-prompting runtime `BODY_SENSORS` / `android.permission.health.READ_HEART_RATE` (API 36+) + `ACTIVITY_RECOGNITION` once per workout session and displaying live HR during `WARMUP`, `WORK_SET`, `REST`, and ambient mode.
 - **Single-Producer Health Connect:** `PhoneWearableListenerService` delegates completed watch workouts to `WatchWorkoutHealthConnectWriter`, gated by `HealthSyncSettings`, `watch_workout_hc_ledger`, and `Metadata(clientRecordId = "hj_workout_${session_id}")` in `HealthConnectWorkoutDataSource.kt`.
-- **Glanceable Surfaces:** `WearSurfaceDataFormatter` produces pure JVM `TodaySurfaceSummary` snapshots (unpaired `"Open phone app"` / `"—"` fallbacks, metric/imperial formatting, today's Blood Pressure priority). `TodaySummaryTileService`, `HydrationComplicationService`, and `WeeklyWorkoutsComplicationService` refresh within `<= 2 s` via `AndroidWearSurfaceRefreshDispatcher` on local commits, inbound snapshots, and `CACHE_RESET` events.
+- **Glanceable Surfaces:** `WearSurfaceDataFormatter` produces pure JVM `TodaySurfaceSummary` snapshots (unpaired `"Open phone app"` / `"—"` fallbacks, paired numeric `0` counters, target clamping `1..15_000 ml` -> `2_000` and `1..14` -> `4`, DST-accurate ISO Mon–Sun week bounds, metric/imperial formatting with integer `mg/dL` and `0.1 °F`, today's Blood Pressure priority omitting optional HR, and deterministic tie-breaking `timestampMs DESC`, `lastModifiedMs DESC`, `entryId ASC`, `BP -> HR -> Glucose -> Temp -> SpO2`). `WearSurfaceFallbackCache` serves bound-profile cached state on read exceptions and is purged on `CACHE_RESET` / epoch switches in `OutboundMutationQueue`. `TodaySummaryTileService` (`setFreshnessIntervalMillis` `1,800,000 ms` within `30..60 min`), `HydrationComplicationService`, and `WeeklyWorkoutsComplicationService` refresh within `<= 2 s` via `AndroidWearSurfaceRefreshDispatcher` on local commits, inbound snapshots, and `CACHE_RESET` events, with zero-mutation deep-link launches (`0` Room/queue writes on tap).
 
 ## Data flow
 
@@ -72,7 +72,7 @@ Zero Samsung/Galaxy SDKs or OEM `<uses-feature>` filters exist in `:wear` or `:c
 
 ## Cross-references
 
-- `Docs/prd/smartwatch-companion.md` — requirements (`FR-1`–`FR-18`, `AC-1`–`AC-16`).
+- `Docs/prd/smartwatch-companion.md` — requirements (`FR-1`–`FR-18`, `AC-1`–`AC-17`).
 - `Docs/tests/smartwatch-companion.md` — automated and manual verification mapping.
 - [[overview]], [[data-layer]], [[sync-engine]], [[health-connect]], [[ui-layer]], [[unit-tests]], [[instrumented]].
 

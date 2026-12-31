@@ -28,9 +28,13 @@ class HydrationComplicationService : SuspendingComplicationDataSourceService() {
 
     override suspend fun onComplicationRequest(request: ComplicationRequest): ComplicationData? {
         val summary = WearSurfaceSnapshotLoader.load(applicationContext)
+        val spec = WearSurfaceDataFormatter.buildHydrationComplicationSpec(
+            summary = summary,
+            rawTypeName = request.complicationType.name
+        ) ?: return null
         val intent = Intent(applicationContext, WearMainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(WearRoutes.EXTRA_START_DESTINATION, WearRoutes.WATER)
+            putExtra(WearRoutes.EXTRA_START_DESTINATION, spec.destinationRoute)
         }
         val tapIntent = PendingIntent.getActivity(
             applicationContext,
@@ -40,13 +44,9 @@ class HydrationComplicationService : SuspendingComplicationDataSourceService() {
         )
         return buildComplication(
             type = request.complicationType,
-            shortText = if (summary.isPaired) summary.hydrationShortText else WearSurfaceDataFormatter.PLACEHOLDER_DASH,
-            value = if (summary.isPaired) {
-                summary.hydrationConsumedMl.toFloat().coerceIn(0f, summary.hydrationTargetMl.coerceAtLeast(1).toFloat())
-            } else {
-                0f
-            },
-            max = if (summary.isPaired) summary.hydrationTargetMl.coerceAtLeast(1).toFloat() else 1f,
+            shortText = spec.shortText,
+            value = spec.rangedValue,
+            max = spec.rangedMax,
             description = getString(R.string.wear_complication_water_label),
             tapIntent = tapIntent
         )

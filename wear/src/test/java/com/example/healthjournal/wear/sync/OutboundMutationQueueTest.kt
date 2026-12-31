@@ -391,4 +391,53 @@ class OutboundMutationQueueTest {
         assertEquals("Local draft", store.journals["j-q"]?.first?.description)
         assertEquals(142, store.workouts["wo-hr"]?.meanHeartRateBpm)
     }
+
+    @Test
+    fun applyCacheResetAndEpochSwitch_clearsSurfaceFallbackCache() = runTest {
+        val store = FakeWearQueuePersistence()
+        val queue = OutboundMutationQueue(store)
+        val initial = queue.getOrInitBindingState().copy(boundProfileId = "child", watchBindingEpoch = 2L, lastPhoneSyncAtMs = 100L)
+        store.upsertBindingState(initial)
+
+        val cached = com.example.healthjournal.wear.surfaces.WearSurfaceDataFormatter.buildSummary(
+            binding = initial,
+            todayWaterLogs = listOf(WearWaterLogEntity("w1", "child", "2026-12-31", 100L, 100L, 750, null, 100L)),
+            weekCompletedWorkouts = 2,
+            journalEntries = emptyList(),
+            todayLocalDate = "2026-12-31",
+            zoneId = java.time.ZoneId.of("UTC")
+        )
+        com.example.healthjournal.wear.surfaces.WearSurfaceFallbackCache.recordHealthy("child", 2L, cached)
+        assertEquals(
+            "750 / 2000 ml",
+            com.example.healthjournal.wear.surfaces.WearSurfaceFallbackCache.resolveOnFailure(initial).hydrationText
+        )
+
+        assertTrue(queue.applyCacheReset(WearCacheResetDto("me", "Me", watchBindingEpoch = 3L, issuedAtMs = 200L)))
+        assertEquals(
+            "—",
+            com.example.healthjournal.wear.surfaces.WearSurfaceFallbackCache.resolveOnFailure(initial).hydrationText
+        )
+
+        val epoch3Binding = store.getBindingState()!!
+        com.example.healthjournal.wear.surfaces.WearSurfaceFallbackCache.recordHealthy("me", 3L, cached)
+        assertTrue(
+            queue.applySnapshot(
+                WearProfileSnapshotDto(
+                    snapshotId = "s-4",
+                    profileId = "other",
+                    profileName = "Other",
+                    watchBindingEpoch = 4L,
+                    unitSystem = CoreUnitSystem.METRIC,
+                    dailyWaterTargetMl = 2_000,
+                    weeklyWorkoutTarget = 4,
+                    generatedAtMs = 300L
+                )
+            )
+        )
+        assertEquals(
+            "—",
+            com.example.healthjournal.wear.surfaces.WearSurfaceFallbackCache.resolveOnFailure(epoch3Binding).hydrationText
+        )
+    }
 }

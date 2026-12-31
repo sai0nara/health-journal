@@ -4,6 +4,7 @@ import com.example.healthjournal.core.domain.CoreUnitSystem
 import com.example.healthjournal.core.domain.CoreWearSyncContract
 import com.example.healthjournal.core.domain.QueueBadgeState
 import com.example.healthjournal.wear.data.WearCaptureRepository
+import com.example.healthjournal.wear.surfaces.WearSurfaceDataFormatter
 import com.example.healthjournal.wear.sync.WatchConnectionState
 import com.example.healthjournal.wear.sync.WearSyncEngine
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -91,9 +92,9 @@ class WatchHomeViewModel(
                 queueBadgeState = CoreWearSyncContract.queueBadgeState(queued),
                 unitSystem = unit,
                 hydrationConsumedMl = waterMl,
-                hydrationTargetMl = binding?.dailyWaterTargetMl ?: 2_000,
+                hydrationTargetMl = WearSurfaceDataFormatter.sanitizeWaterTargetMl(binding?.dailyWaterTargetMl),
                 weeklyWorkoutsCompleted = workoutsDone,
-                weeklyWorkoutsTarget = binding?.weeklyWorkoutTarget ?: 4
+                weeklyWorkoutsTarget = WearSurfaceDataFormatter.sanitizeWeeklyWorkoutTarget(binding?.weeklyWorkoutTarget)
             )
         }.collect { next -> _uiState.value = next }
     }

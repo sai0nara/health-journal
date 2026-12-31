@@ -6,6 +6,7 @@ import com.example.healthjournal.core.domain.CoreWearSyncContract
 import com.example.healthjournal.core.domain.QueueBadgeState
 import com.example.healthjournal.wear.data.CaptureWriteResult
 import com.example.healthjournal.wear.data.WearCaptureRepository
+import com.example.healthjournal.wear.surfaces.WearSurfaceDataFormatter
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -54,7 +55,7 @@ class HydrationViewModel(private val repository: WearCaptureRepository) {
             _uiState.value.copy(
                 unitSystem = unit,
                 consumedMl = logs.sumOf { it.amountMl },
-                targetMl = binding?.dailyWaterTargetMl ?: 2_000,
+                targetMl = WearSurfaceDataFormatter.sanitizeWaterTargetMl(binding?.dailyWaterTargetMl),
                 canUndo = logs.isNotEmpty(),
                 queuedCount = queued,
                 queueBadgeState = CoreWearSyncContract.queueBadgeState(queued)

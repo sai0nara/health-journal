@@ -25,6 +25,7 @@ import com.example.healthjournal.wear.data.local.WearJournalEntryEntity
 import com.example.healthjournal.wear.data.local.WearWaterLogEntity
 import com.example.healthjournal.wear.data.local.WearWorkoutPresetEntity
 import com.example.healthjournal.wear.data.local.WearWorkoutSessionEntity
+import com.example.healthjournal.wear.surfaces.WearSurfaceFallbackCache
 import com.google.gson.Gson
 
 sealed interface EnqueueResult {
@@ -194,6 +195,7 @@ class OutboundMutationQueue(
             if (reset.watchBindingEpoch < current.watchBindingEpoch) return@runInTransaction false
             store.clearAllCachedDomainData()
             store.clearAllMutations()
+            WearSurfaceFallbackCache.clear()
             store.upsertBindingState(
                 current.copy(
                     boundProfileId = reset.profileId,
@@ -216,6 +218,7 @@ class OutboundMutationQueue(
             ) {
                 store.clearAllCachedDomainData()
                 store.clearAllMutations()
+                WearSurfaceFallbackCache.clear()
             }
             store.upsertBindingState(
                 current.copy(
@@ -232,6 +235,7 @@ class OutboundMutationQueue(
             snapshot.recentWaterLogs.orEmpty().forEach { remote -> mergeRemoteWater(snapshot.profileId, remote) }
             snapshot.recentJournalEntries.orEmpty().forEach { remote -> mergeRemoteJournal(snapshot.profileId, remote) }
             snapshot.completedWorkouts.orEmpty().forEach { remote -> mergeRemoteWorkout(snapshot.profileId, remote) }
+            WearSurfaceFallbackCache.notifyMutation()
             true
         }
     }

@@ -75,7 +75,7 @@ class TodaySummaryTileService : TileService() {
 
     private fun buildUnpairedLayout(): LayoutElementBuilders.LayoutElement {
         val label = getString(R.string.wear_tile_open_phone)
-        val openHome = buildLaunchClickable("tile_open_phone", WearRoutes.HOME)
+        val openHome = buildLaunchClickable(WearSurfaceDataFormatter.SELECTOR_TILE_OPEN_PHONE, WearRoutes.HOME)
         return blackRootColumn()
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
@@ -106,11 +106,32 @@ class TodaySummaryTileService : TileService() {
             .addContent(
                 LayoutElementBuilders.Row.Builder()
                     .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-                    .addContent(actionChip("tile_water", getString(R.string.wear_nav_water), WearRoutes.WATER, COLOR_EMERALD))
+                    .addContent(
+                        actionChip(
+                            WearSurfaceDataFormatter.SELECTOR_TILE_WATER,
+                            getString(R.string.wear_nav_water),
+                            WearRoutes.WATER,
+                            COLOR_EMERALD
+                        )
+                    )
                     .addContent(hSpacer(4f))
-                    .addContent(actionChip("tile_workouts", getString(R.string.wear_nav_workouts), WearRoutes.WORKOUTS, COLOR_CORAL))
+                    .addContent(
+                        actionChip(
+                            WearSurfaceDataFormatter.SELECTOR_TILE_WORKOUTS,
+                            getString(R.string.wear_nav_workouts),
+                            WearRoutes.WORKOUTS,
+                            COLOR_CORAL
+                        )
+                    )
                     .addContent(hSpacer(4f))
-                    .addContent(actionChip("tile_vitals", getString(R.string.wear_nav_vitals), WearRoutes.VITALS, COLOR_SKY))
+                    .addContent(
+                        actionChip(
+                            WearSurfaceDataFormatter.SELECTOR_TILE_VITALS,
+                            getString(R.string.wear_nav_vitals),
+                            WearRoutes.VITALS,
+                            COLOR_SKY
+                        )
+                    )
                     .build()
             )
             .build()
@@ -167,8 +188,8 @@ class TodaySummaryTileService : TileService() {
         return ModifiersBuilders.Clickable.Builder()
             .setId(id)
             .setOnClick(action)
-            .setMinimumClickableWidth(DimensionBuilders.dp(48f))
-            .setMinimumClickableHeight(DimensionBuilders.dp(48f))
+            .setMinimumClickableWidth(DimensionBuilders.dp(WearSurfaceDataFormatter.MIN_SURFACE_TAP_TARGET_DP))
+            .setMinimumClickableHeight(DimensionBuilders.dp(WearSurfaceDataFormatter.MIN_SURFACE_TAP_TARGET_DP))
             .build()
     }
 
