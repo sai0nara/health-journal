@@ -3,9 +3,12 @@ package com.example.healthjournal.wear.ui
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.example.healthjournal.core.domain.CoreUnitSystem
 import com.example.healthjournal.core.domain.CoreVitalCategory
 import com.example.healthjournal.core.domain.QueueBadgeState
@@ -63,6 +66,7 @@ class WearCaptureScreensTest {
 
         composeRule.onNodeWithTag("wear_home_profile_pill").assertIsDisplayed()
         composeRule.onNodeWithTag("wear_home_sync_status").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_home_chip_water"))
         composeRule.onNodeWithTag("wear_home_chip_water").performClick()
         assertEquals(1, waterClicks)
     }
@@ -144,6 +148,7 @@ class WearCaptureScreensTest {
                 }
             }
         }
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_vital_cancel"))
         composeRule.onNodeWithTag("wear_vital_cancel").performClick()
         assertEquals(1, pickerCancels)
     }
@@ -167,6 +172,7 @@ class WearCaptureScreensTest {
                 }
             }
         }
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_vital_cancel"))
         composeRule.onNodeWithTag("wear_vital_cancel").performClick()
         assertEquals(1, entryCancels)
     }
@@ -232,8 +238,11 @@ class WearCaptureScreensTest {
             }
         }
 
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_note_counter"))
         composeRule.onNodeWithTag("wear_note_counter").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_note_error"))
         composeRule.onNodeWithTag("wear_note_error").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_note_save"))
         composeRule.onNodeWithTag("wear_note_save").assertIsNotEnabled()
     }
 
@@ -258,6 +267,7 @@ class WearCaptureScreensTest {
         composeRule.onNodeWithTag("wear_about_version").assertIsDisplayed()
         composeRule.onNodeWithTag("wear_about_build_info").assertIsDisplayed()
         composeRule.onNodeWithTag("wear_about_build_type").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_about_close"))
         composeRule.onNodeWithTag("wear_about_close").performClick()
         assertEquals(1, closes)
     }
@@ -281,7 +291,9 @@ class WearCaptureScreensTest {
                 }
             }
         }
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_home_version_footer"))
         composeRule.onNodeWithTag("wear_home_version_footer").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_home_chip_about"))
         composeRule.onNodeWithTag("wear_home_chip_about").performClick()
         assertEquals(1, aboutClicks)
     }

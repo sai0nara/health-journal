@@ -2,9 +2,12 @@ package com.example.healthjournal.wear.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.example.healthjournal.core.domain.CorePresetExercise
 import com.example.healthjournal.core.domain.CoreWarmupOutcome
 import com.example.healthjournal.core.domain.CoreWorkoutDomain
@@ -63,6 +66,7 @@ class WearWorkoutScreenTest {
             }
         }
         composeRule.onNodeWithTag("wear_workout_live_hr").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_workout_complete_set"))
         composeRule.onNodeWithTag("wear_workout_complete_set").performClick()
         assertTrue(completed)
     }
@@ -162,10 +166,15 @@ class WearWorkoutScreenTest {
                 }
             }
         }
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_workout_summary_label"))
         composeRule.onNodeWithTag("wear_workout_summary_label").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_workout_summary_stats"))
         composeRule.onNodeWithTag("wear_workout_summary_stats").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_workout_summary_tonnage"))
         composeRule.onNodeWithTag("wear_workout_summary_tonnage").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_workout_summary_warmup"))
         composeRule.onNodeWithTag("wear_workout_summary_warmup").assertIsDisplayed()
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("wear_workout_summary_exercise_0"))
         composeRule.onNodeWithTag("wear_workout_summary_exercise_0").assertIsDisplayed()
     }
 }

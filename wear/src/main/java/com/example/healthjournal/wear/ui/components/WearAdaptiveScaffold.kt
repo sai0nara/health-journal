@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
@@ -91,6 +92,7 @@ fun WearAdaptiveList(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .width(viewport.contentWidthDp.dp)
+                    .testTag("wear_adaptive_list")
                     .wearRotaryDetent(accumulator, focusRequester) { steps ->
                         if (onRotaryStep != null) {
                             onRotaryStep(steps)
@@ -113,6 +115,7 @@ fun WearAdaptiveList(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .width(viewport.contentWidthDp.dp)
+                    .testTag("wear_adaptive_list")
                     .wearRotaryDetent(accumulator, focusRequester) { steps ->
                         if (onRotaryStep != null) {
                             onRotaryStep(steps)

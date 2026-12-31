@@ -2,7 +2,7 @@
 
 > The on-device test stack under `app/src/androidTest` — Compose UI tests plus Room DAO and migration tests that need the Android framework.
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## What this stack is
 
@@ -73,7 +73,8 @@ boot it headless, wait for boot, and freeze animations before running:
   transitions otherwise flake Compose assertions.
 - Run: `./gradlew :app:connectedDebugAndroidTest`, narrowing to one suite with the
   class-filter project property. Every Gradle command needs the JDK 21 `JAVA_HOME`
-  from `AGENTS.md`.
+  from `AGENTS.md`. `:wear:connectedDebugAndroidTest` executes the watch Compose UI
+  suites under `wear/src/androidTest` against a Wear OS AVD.
 - Shut down: `adb emu kill`.
 
 If no system image is installed, fetch one matching an existing AVD with the SDK
@@ -97,5 +98,6 @@ fatal at boot, not as a test failure.
 - `app/src/androidTest/java/com/example/healthjournal/data/local` — DAO and migration tests live here, including the migration chain through the watch sync dedup and Health Connect ledger tables (`MigrationTest.kt`).
 - `app/src/androidTest/java/com/example/healthjournal/ui/screens/SettingsScreenTest.kt` — covers the Smartwatch Companion settings card, bound-profile switcher, and disconnected confirmation dialog (alongside `:wear`'s Compose UI suites under `wear/src/androidTest/`).
 - `app/build.gradle.kts` — the instrumented test dependencies and the compose-runner listener switch.
+- `wear/build.gradle.kts` — Wear OS Compose UI instrumented test dependencies and `testInstrumentationRunner`.
 
 Back to [[overview]]

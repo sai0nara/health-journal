@@ -25,7 +25,7 @@ Last updated: 2026-12-31
 | `:wear` JVM | `wear/src/test/java/com/example/healthjournal/wear/surfaces/WearGlanceableSurfacesP0Test.kt` | Area 4 P0 suite (`TC-002`, `TC-003`, `TC-007`, `TC-008`, `TC-020`, `TC-033`, `TC-034`) over `WearGlanceableSurfacesPage` |
 | `:wear` Compose UI | `wear/src/androidTest/java/com/example/healthjournal/wear/ui/WearCaptureScreensTest.kt` | Round `192`/`227 dp` & square `200x240 dp` capture screens |
 | `:wear` Compose UI | `wear/src/androidTest/java/com/example/healthjournal/wear/ui/WearWorkoutScreenTest.kt` | Empty presets, denied HR fallback, ambient monochrome layout |
-| `:wear` Compose UI | `wear/src/androidTest/java/com/example/healthjournal/wear/ui/WearDeepLinkNavigationTest.kt` | Tile/Complication deep-link routing (`WATER`, `WORKOUTS`, `VITALS`) |
+| `:wear` Compose UI | `wear/src/androidTest/java/com/example/healthjournal/wear/ui/WearDeepLinkNavigationTest.kt` | 6-case Tile/Complication deep-link suite: `WATER`, `WORKOUTS`, `VITALS`, unpaired `HOME` disabled-chip zero-write (`TC-002`), paired `WATER` seeded zero-write (`TC-008`), and local `ACTIVE` workout rehydration |
 | `:app` JVM | `app/src/test/java/com/example/healthjournal/AppVersioningContractTest.kt` | `version.properties` bounds and multi-APK `versionCode` contract |
 | `:app` JVM | `app/src/test/java/com/example/healthjournal/sync/wear/PhoneWearSyncProcessorTest.kt` | Epoch fence, 30-day gap, idempotency, skew clamp/quarantine, linked `#Exercises` |
 | `:app` JVM | `app/src/test/java/com/example/healthjournal/sync/wear/PhoneWearBindingCoordinatorTest.kt` | Profile switch, disconnected warning, archive/delete/restore epoch advance |
