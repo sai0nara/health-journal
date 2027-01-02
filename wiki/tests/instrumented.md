@@ -2,7 +2,7 @@
 
 > The on-device test stack under `app/src/androidTest` — Compose UI tests plus Room DAO and migration tests that need the Android framework.
 
-Last updated: 2026-12-31
+Last updated: 2027-01-02
 
 ## What this stack is
 
@@ -71,6 +71,9 @@ boot it headless, wait for boot, and freeze animations before running:
 - Freeze animations: `adb shell settings put global window_animation_scale 0` (and the
   same for `transition_animation_scale` and `animator_duration_scale`) — animated
   transitions otherwise flake Compose assertions.
+- Disable radios on Play Store AVDs: `adb shell svc wifi disable` and
+  `adb shell svc data disable` — background `com.google.android.gms` auto-updates
+  can otherwise `SIGKILL` (`signal 9`) the `:app` instrumentation process mid-suite.
 - Run: `./gradlew :app:connectedDebugAndroidTest`, narrowing to one suite with the
   class-filter project property. Every Gradle command needs the JDK 21 `JAVA_HOME`
   from `AGENTS.md`. `:wear:connectedDebugAndroidTest` executes the watch Compose UI
