@@ -205,6 +205,11 @@ class RestoreWorker(appContext: Context, workerParams: WorkerParameters) :
                         settings = SharedPreferencesActiveProfileStore(context),
                         eraser = RoomProfileDataEraser(db)
                     ).ensureSelfProfile()
+                    runCatching {
+                        com.example.healthjournal.sync.wear.PhoneWearBindingCoordinator
+                            .fromContext(context)
+                            .onBackupRestored()
+                    }
                     SyncManager.triggerManualSync(context)
                 }
             )

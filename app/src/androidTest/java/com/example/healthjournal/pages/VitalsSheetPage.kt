@@ -21,6 +21,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
@@ -131,7 +132,7 @@ class VitalsSheetPage(
                 }
             }
         }
-        rule.waitForIdle()
+        waitForSheetSettled("vital_log_sheet_title")
         return fakeIme
     }
 
@@ -240,7 +241,7 @@ class VitalsSheetPage(
                 }
             }
         }
-        rule.waitForIdle()
+        waitForSheetSettled("vitals_sheet_title")
         val switchLocale: (String) -> Unit = { newTag ->
             if (localeTag != newTag) {
                 localeTag = newTag
@@ -287,7 +288,7 @@ class VitalsSheetPage(
                 }
             }
         }
-        rule.waitForIdle()
+        waitForSheetSettled("vitals_sheet_title")
         return fakeIme
     }
 
@@ -328,11 +329,39 @@ class VitalsSheetPage(
     }
 
     fun selectCategoryChip(category: VitalCategory) {
-        rule.onNodeWithTag("vital_category_chip_${category.name}")
-            .performScrollTo()
-            .performClick()
+        val tag = "vital_category_chip_${category.name}"
+        rule.onNodeWithTag(tag).performScrollTo()
+        rule.waitForIdle()
+        rule.onNodeWithTag(tag).performClick()
+        rule.waitForIdle()
+        if (!isNodeSelected(tag)) {
+            // Asynchronous OS IME insets can shift ModalBottomSheet windows mid-touch; retry cleanly.
+            rule.onNodeWithTag(tag).performScrollTo()
+            rule.waitForIdle()
+            rule.onNodeWithTag(tag).performClick()
+            rule.waitForIdle()
+        }
+        if (!isNodeSelected(tag)) {
+            rule.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
+            rule.waitForIdle()
+        }
+        rule.onNodeWithTag(tag).assertIsSelected()
+    }
+
+    private fun waitForSheetSettled(titleTag: String) {
+        rule.waitForIdle()
+        rule.waitUntil(timeoutMillis = 3_000) {
+            rule.onAllNodesWithTag(titleTag).fetchSemanticsNodes().isNotEmpty()
+        }
+        rule.onNodeWithTag(titleTag).assertIsDisplayed()
         rule.waitForIdle()
     }
+
+    private fun isNodeSelected(tag: String): Boolean =
+        rule.onAllNodesWithTag(tag).fetchSemanticsNodes()
+            .firstOrNull()
+            ?.config
+            ?.getOrNull(SemanticsProperties.Selected) == true
 
     fun assertOnlyFieldsVisible(visible: Set<VitalField>) {
         VitalField.entries.forEach { field ->
@@ -614,12 +643,16 @@ class VitalsSheetPage(
     }
 
     fun focusField(field: VitalField) {
-        rule.onNodeWithTag(tagFor(field)).performScrollTo().performClick()
+        rule.onNodeWithTag(tagFor(field)).performScrollTo()
+        rule.waitForIdle()
+        rule.onNodeWithTag(tagFor(field)).performClick()
         rule.waitForIdle()
     }
 
     fun tapLogSave() {
-        rule.onNodeWithTag("vital_log_save").performScrollTo().performClick()
+        rule.onNodeWithTag("vital_log_save").performScrollTo()
+        rule.waitForIdle()
+        rule.onNodeWithTag("vital_log_save").performClick()
         rule.waitForIdle()
     }
 
@@ -640,7 +673,9 @@ class VitalsSheetPage(
     }
 
     fun tapEntrySave() {
-        rule.onNodeWithTag("vitals_save").performScrollTo().performClick()
+        rule.onNodeWithTag("vitals_save").performScrollTo()
+        rule.waitForIdle()
+        rule.onNodeWithTag("vitals_save").performClick()
         rule.waitForIdle()
     }
 

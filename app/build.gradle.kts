@@ -30,7 +30,7 @@ fun readRequiredVersionComponent(key: String, range: IntRange): Int {
     return value
 }
 
-val versionMajor = readRequiredVersionComponent("VERSION_MAJOR", 0..214_747)
+val versionMajor = readRequiredVersionComponent("VERSION_MAJOR", 0..99)
 val versionMinor = readRequiredVersionComponent("VERSION_MINOR", 0..99)
 val versionPatch = readRequiredVersionComponent("VERSION_PATCH", 0..99)
 val resolvedVersionCode = versionMajor * 10_000 + versionMinor * 100 + versionPatch
@@ -78,19 +78,46 @@ android {
         }
     }
 
+    val signingKeystorePath = System.getenv("SIGNING_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+    val signingStorePassword = System.getenv("SIGNING_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    val signingKeyAlias = System.getenv("SIGNING_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+    val signingKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    val signingKeystoreFile = signingKeystorePath?.let { rootProject.file(it) }
+    val hasReleaseSigning = signingKeystoreFile?.isFile == true &&
+        signingStorePassword != null &&
+        signingKeyAlias != null &&
+        signingKeyPassword != null
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = signingKeystoreFile
+                storePassword = signingStorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
-        // Slim distribution build: debug-signed, minified + resource-shrunk
+        // Slim distribution build: debug-signed, non-debuggable, minified + resource-shrunk
         // so the APK stays under Drive's virus-scan budget. Dev loop keeps
         // using unminified `debug`; upload `dist` artifacts to Drive.
         create("dist") {
             initWith(getByName("debug"))
+            isDebuggable = false
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -235,6 +262,8 @@ tasks.register<Exec>("pullAllureResults") {
 }
 
 dependencies {
+    implementation(project(":core-domain"))
+
     val room_version = "2.7.1"
     val work_version = "2.9.0"
 
@@ -273,6 +302,9 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:$work_version")
     androidTestImplementation("androidx.work:work-testing:$work_version")
 
+    // Google Play Services Wearable Data Layer for vendor-neutral Wear OS companion sync
+    implementation("com.google.android.gms:play-services-wearable:18.2.0")
+
     // Health Connect
     implementation("androidx.health.connect:connect-client:1.1.0-alpha11")
 
@@ -295,9 +327,6 @@ dependencies {
 
     // Networking for token exchange
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
-
-    // Secure Storage for Refresh Tokens
-    implementation("androidx.security:security-crypto:1.1.0-alpha06")
 
     // Rich Text Editor
     implementation("com.mohamedrejeb.richeditor:richeditor-compose:1.0.0-rc10")

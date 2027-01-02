@@ -25,7 +25,8 @@ data class WorkoutHealthRecord(
     val endTimeMillis: Long,
     val caloriesKcal: Double?,
     val distanceMeters: Double?,
-    val notes: String? = null
+    val notes: String? = null,
+    val clientRecordId: String? = null
 )
 
 /**

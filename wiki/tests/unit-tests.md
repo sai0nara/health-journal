@@ -2,15 +2,17 @@
 
 > The JVM test stack under `app/src/test` — fast, framework-level tests that run without a device.
 
-Last updated: 2026-12-19
+Last updated: 2026-12-30
 
 ## What this stack is
 
-`app/src/test` is the **JVM unit test stack**. It uses JUnit 4 plus MockK for mocking
-and kotlinx-coroutines-test for coroutine control, declared in the module build
-file's `testImplementation` dependencies. These tests exercise ViewModels, domain
-logic, sync merges/payloads, and export/restore internals without an emulator or
-device, executing on the JDK 25 toolchain both locally and in `.github/workflows/ci.yml`.
+`app/src/test` is the **JVM unit test stack** for `:app`, complemented by the
+`:core-domain` JVM test suite and `:wear`'s `testDebugUnitTest` suite. It uses JUnit 4
+plus MockK for mocking and kotlinx-coroutines-test for coroutine control, declared in
+the module build file's `testImplementation` dependencies. These tests exercise
+ViewModels, domain logic, sync merges/payloads, phone-watch sync processing, and
+export/restore internals without an emulator or device, executing on the JDK 25
+toolchain both locally and in `.github/workflows/ci.yml`.
 
 This is one of **two test stacks** and must not be confused with the instrumented
 stack described in [[instrumented]]. Roughly: logic that can run on the JVM lives
@@ -45,6 +47,6 @@ in place.
 - `app/src/test/java/com/example/healthjournal/BuildConfigContractTest.kt` — verifies `BuildConfig.BUILD_TIMESTAMP` caching contract against `-PincludeTimestamp`.
 - `app/build.gradle.kts` — the JVM test dependencies, JDK 25 toolchain, JaCoCo report task, and Android Lint XML config.
 - `build.gradle.kts` — root SonarScanner plugin configuration consuming JaCoCo XML and Android Lint XML reports.
-- `.github/workflows/ci.yml` — runs `:app:testDebugUnitTest`, JaCoCo coverage, SonarCloud analysis, and Snyk Open Source dependency checks on PRs and `main` pushes.
+- `.github/workflows/ci.yml` — runs `:core-domain:test`, `:wear:lintDebug`, `:wear:testDebugUnitTest`, `:app:testDebugUnitTest`, JaCoCo coverage, SonarCloud analysis, and Snyk Open Source dependency checks on PRs and `main` pushes behind SHA-pinned actions and an always-run CI Gate job.
 
 Back to [[overview]]

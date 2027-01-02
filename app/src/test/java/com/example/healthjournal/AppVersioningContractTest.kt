@@ -16,7 +16,11 @@ class AppVersioningContractTest {
         assertEquals(10_299, AppVersion.computeVersionCode(1, 2, 99))
         assertEquals(10_300, AppVersion.computeVersionCode(1, 3, 0))
         assertEquals(20_000, AppVersion.computeVersionCode(2, 0, 0))
-        assertEquals(2_147_479_999, AppVersion.computeVersionCode(AppVersion.MAX_MAJOR, 99, 99))
+        assertEquals(99, AppVersion.MAX_MAJOR)
+        assertEquals(999_999, AppVersion.computeVersionCode(AppVersion.MAX_MAJOR, 99, 99))
+        assertEquals(20_000_001, AppVersion.computeWearVersionCode(0, 0, 1))
+        assertEquals(20_010_200, AppVersion.computeWearVersionCode(1, 2, 0))
+        assertEquals(20_999_999, AppVersion.computeWearVersionCode(AppVersion.MAX_MAJOR, 99, 99))
     }
 
     @Test
@@ -95,6 +99,17 @@ class AppVersioningContractTest {
             script.contains("val apkVersionName = if (versionPatch == 0)") &&
                 script.contains("\"\$versionMajor.\$versionMinor\"")
         )
+        assertTrue(
+            "Expected VERSION_MAJOR bound 0..99 in app/build.gradle.kts",
+            script.contains("readRequiredVersionComponent(\"VERSION_MAJOR\", 0..99)")
+        )
+        val keepXml = java.io.File(resolveProjectRootDir(), "app/src/main/res/raw/keep.xml")
+        assertTrue("Expected app/src/main/res/raw/keep.xml to preserve Wear capabilities under R8", keepXml.isFile)
+        assertTrue(keepXml.readText().contains("@array/android_wear_capabilities"))
+
+        val proguard = java.io.File(resolveProjectRootDir(), "app/proguard-rules.pro").readText()
+        assertTrue("Expected R8 keep for :core-domain sync DTOs", proguard.contains("com.example.healthjournal.core.sync.**"))
+        assertTrue("Expected R8 keep for :core-domain models", proguard.contains("com.example.healthjournal.core.domain.**"))
         assertTrue(
             "Expected output.outputFileName pattern app-\${variant.name}-v\$apkVersionName-\$apkBuildTimestamp.apk",
             script.contains("output.outputFileName.set(\"app-\${variant.name}-v\$apkVersionName-\$apkBuildTimestamp.apk\")")

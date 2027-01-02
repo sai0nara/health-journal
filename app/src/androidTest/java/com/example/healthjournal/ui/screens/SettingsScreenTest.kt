@@ -12,6 +12,11 @@ import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.healthjournal.R
 import com.example.healthjournal.data.local.HealthSyncSettings
+import com.example.healthjournal.data.local.ProfileEntity
+import com.example.healthjournal.data.local.ProfileRelationship
+import com.example.healthjournal.data.local.SELF_PROFILE_ID
+import com.example.healthjournal.sync.wear.SmartwatchCompanionUiState
+import com.example.healthjournal.sync.wear.WatchCompanionConnectionStatus
 import com.example.healthjournal.ui.theme.HealthJournalTheme
 import com.example.healthjournal.util.FakeJournalViewModel
 import com.example.healthjournal.util.targetString
@@ -158,5 +163,84 @@ class SettingsScreenTest {
         composeTestRule.onNodeWithTag("settings_weekly_workout_goal_inc").performClick()
         composeTestRule.onNodeWithTag("settings_weekly_workout_goal_dec").performClick()
         org.junit.Assert.assertEquals(listOf(5, 3), targetUpdates)
+    }
+
+    @Test
+    fun settingsScreen_watchCompanion_connectedSwitchAndSyncNow() {
+        val switches = mutableListOf<Pair<String, Boolean>>()
+        var syncClicks = 0
+        val profiles = listOf(
+            ProfileEntity(SELF_PROFILE_ID, "Me", ProfileRelationship.SELF.name),
+            ProfileEntity("kid-1", "Alex", ProfileRelationship.CHILD.name)
+        )
+        val state = SmartwatchCompanionUiState(
+            connectionStatus = WatchCompanionConnectionStatus.CONNECTED,
+            nodeName = "Pixel Watch",
+            boundProfileId = SELF_PROFILE_ID,
+            watchBindingEpoch = 2L,
+            lastSyncTimestampMs = null,
+            syncError = false
+        )
+        composeTestRule.setContent {
+            HealthJournalTheme {
+                SettingsScreen(
+                    viewModel = FakeJournalViewModel(),
+                    onBack = {},
+                    watchCompanionState = state,
+                    availableWatchProfiles = profiles,
+                    onSelectWatchProfile = { id, force -> switches += id to force },
+                    onSyncWatchNow = { syncClicks++ }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("settings_watch_section").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_watch_status").assertTextEquals("Connected — Pixel Watch")
+        composeTestRule.onNodeWithTag("settings_watch_sync_now").performClick()
+        org.junit.Assert.assertEquals(1, syncClicks)
+
+        composeTestRule.onNodeWithTag("settings_watch_bound_profile").performClick()
+        composeTestRule.onNodeWithTag("settings_watch_profile_kid-1").performClick()
+        composeTestRule.onNodeWithTag("settings_watch_switch_dialog").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("settings_watch_switch_confirm").performClick()
+        org.junit.Assert.assertEquals(listOf("kid-1" to false), switches)
+    }
+
+    @Test
+    fun settingsScreen_watchCompanion_disconnectedForceSwitchAndUnpairedError() {
+        val switches = mutableListOf<Pair<String, Boolean>>()
+        val profiles = listOf(
+            ProfileEntity(SELF_PROFILE_ID, "Me", ProfileRelationship.SELF.name),
+            ProfileEntity("kid-1", "Alex", ProfileRelationship.CHILD.name)
+        )
+        val disconnectedState = SmartwatchCompanionUiState(
+            connectionStatus = WatchCompanionConnectionStatus.DISCONNECTED,
+            nodeName = "Wear Watch",
+            boundProfileId = SELF_PROFILE_ID,
+            watchBindingEpoch = 1L,
+            lastSyncTimestampMs = null,
+            syncError = true
+        )
+        composeTestRule.setContent {
+            HealthJournalTheme {
+                SettingsScreen(
+                    viewModel = FakeJournalViewModel(),
+                    onBack = {},
+                    watchCompanionState = disconnectedState,
+                    availableWatchProfiles = profiles,
+                    onSelectWatchProfile = { id, force -> switches += id to force }
+                )
+            }
+        }
+
+        composeTestRule.onNodeWithTag("settings_watch_status").assertTextEquals("Disconnected — Wear Watch")
+        composeTestRule.onNodeWithTag("settings_watch_sync_error")
+            .assertIsDisplayed()
+            .assertTextEquals(targetString(R.string.settings_watch_sync_error))
+
+        composeTestRule.onNodeWithTag("settings_watch_bound_profile").performClick()
+        composeTestRule.onNodeWithTag("settings_watch_profile_kid-1").performClick()
+        composeTestRule.onNodeWithTag("settings_watch_force_switch").performClick()
+        org.junit.Assert.assertEquals(listOf("kid-1" to true), switches)
     }
 }

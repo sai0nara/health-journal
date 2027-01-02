@@ -7,7 +7,7 @@
 > Cross-references between documents use backticked paths, not wikilinks,
 > because the same feature slug exists in three directories.
 
-Last updated: 2026-12-22
+Last updated: 2026-12-25
 
 ## Features
 
@@ -94,3 +94,6 @@ Last updated: 2026-12-22
 - `Docs/psd/move-add-measurement-button.md` — PSD
 - `Docs/tests/workout-presets.md` — tests
 - `Docs/tests/move-add-measurement-button.md` — tests
+- `Docs/prd/smartwatch-companion.md` — PRD
+- `Docs/psd/smartwatch-companion.md` — PSD
+- `Docs/tests/smartwatch-companion.md` — tests

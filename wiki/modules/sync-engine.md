@@ -2,7 +2,7 @@
 
 > The Google Drive synchronization engine: a WorkManager worker plus the Drive REST client wrapper, built on the same Room database.
 
-Last updated: 2026-11-30
+Last updated: 2026-12-30
 
 ## What lives here
 
@@ -30,7 +30,14 @@ stale relative to the code.
   pulls, normalizing missing legacy `profileId` fields to `Self`.
 - **Restore.** `RestoreWorker` is the worker behind the restore side of
   [[export-restore]]; after restore completes it ensures the `Self` profile is
-  initialized before triggering a manual sync.
+  initialized, advances `watchBindingEpoch` via the watch binding coordinator, and
+  triggers a manual sync.
+- **Wear OS bridge.** Alongside Drive sync, `app/src/main/java/com/example/healthjournal/sync/wear/`
+  hosts the phone-side Wearable Data Layer listener, `PhoneWearSyncProcessor` (epoch
+  fencing, 30-day offline gap reset, batch idempotency, clock-skew clamp/quarantine,
+  and LWW merge), and `PhoneWearBindingCoordinator`. Accepted watch mutations enter
+  `JournalDatabase` marked `PENDING_SYNC` and trigger `SyncWorker`; `:wear` performs
+  no direct Drive requests.
 
 ## Direction of the dependency
 

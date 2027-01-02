@@ -33,6 +33,7 @@ package-lock.json
 *.iws
 *.ipr
 out/
+bin/
 
 # Android Studio/IntelliJ IDEA project specific files
 .idea/workspace.xml
@@ -52,12 +53,21 @@ captures/
 .DS_Store
 Thumbs.db
 
-# Keystore files
+# Keystore / Secrets files
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+signing.properties
+.env
+.env.*
+service-account*.json
 
-# Google Services file (often contains secrets, though sometimes committed)
-# google-services.json
+# Google Services file (often contains secrets)
+google-services.json
 
 # Navigation component generated safe args
 **/build/generated/source/navigation-args/

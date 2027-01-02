@@ -1,0 +1,139 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Health Journal</string>
+    <string name="wear_home_ready_placeholder">Компаньон готов</string>
+
+    <!-- Home & Connection -->
+    <string name="wear_home_open_phone">Откройте Health Journal на телефоне</string>
+    <string name="wear_home_phone_missing">Приложение на телефоне не найдено</string>
+    <string name="wear_home_retry_sync">Повторить</string>
+    <string name="wear_status_connected">Подключено</string>
+    <string name="wear_status_syncing">Синхронизация</string>
+    <string name="wear_status_offline_queued">Офлайн — %1$d в очереди</string>
+    <string name="wear_status_queue_warning">Синхронизируйтесь (%1$d/1000 в очереди)</string>
+    <string name="wear_status_queue_full">Очередь заполнена (1000) — подключите телефон</string>
+    <string name="wear_home_summary_metric">%1$d/%2$d мл · %3$d/%4$d нед</string>
+    <string name="wear_home_summary_imperial">%1$s/%2$s fl oz · %3$d/%4$d нед</string>
+    <string name="wear_nav_workouts">Тренировки</string>
+    <string name="wear_nav_water">Вода</string>
+    <string name="wear_nav_vitals">Показатели</string>
+    <string name="wear_nav_note">Заметка</string>
+    <string name="wear_nav_about">О приложении</string>
+    <string name="wear_home_version_footer">%1$s</string>
+    <string name="wear_about_title">О приложении</string>
+    <string name="wear_about_apk_build">Сборка: %1$s</string>
+    <string name="wear_about_version">Версия: %1$s</string>
+    <string name="wear_about_build_info">Код: %1$d · Сборка: %2$s</string>
+    <string name="wear_about_build_type">Тип сборки: %1$s</string>
+    <string name="wear_about_close">Закрыть</string>
+    <string name="wear_workouts_coming_next">Тренировки на следующем этапе</string>
+    <string name="wear_workouts_title">Тренировки</string>
+    <string name="wear_workouts_no_routines">Программы не синхронизированы</string>
+    <string name="wear_workout_existing_title">Незавершённая тренировка</string>
+    <string name="wear_workout_resume_existing">Продолжить</string>
+    <string name="wear_workout_discard_existing">Сбросить и начать</string>
+    <string name="wear_workout_skip_warmup">Пропустить</string>
+    <string name="wear_workout_set_header">Подход %1$d/%2$d</string>
+    <string name="wear_workout_hr_label">Пульс: %1$s</string>
+    <string name="wear_workout_kcal_label">%1$d ккал</string>
+    <string name="wear_workout_complete_set">Готово</string>
+    <string name="wear_workout_rest_title">Отдых</string>
+    <string name="wear_workout_rest_plus15">+15с</string>
+    <string name="wear_workout_skip_rest">Пропустить отдых</string>
+    <string name="wear_workout_pause">Пауза</string>
+    <string name="wear_workout_resume">Продолжить</string>
+    <string name="wear_workout_finish">Завершить</string>
+    <string name="wear_workout_discard">Удалить</string>
+    <string name="wear_workout_done">Готово</string>
+    <string name="wear_workout_summary_title">Тренировка завершена</string>
+    <string name="wear_workout_summary_stats">%1$d мин · %2$d подх. · %3$d ккал</string>
+    <string name="wear_workout_summary_avg_hr">Ср. пульс: %1$d уд/мин</string>
+    <string name="wear_workout_summary_tonnage_metric">Тоннаж: %1$s кг</string>
+    <string name="wear_workout_summary_tonnage_imperial">Тоннаж: %1$s lb</string>
+    <string name="wear_workout_summary_warmup_completed">Разминка: %1$s · Выполнена</string>
+    <string name="wear_workout_summary_warmup_skipped">Разминка: %1$s · Пропущена</string>
+    <string name="wear_workout_ongoing_title">Активная тренировка</string>
+    <string name="wear_workout_ongoing_channel">Статус тренировки</string>
+    <string name="wear_workout_weight_dec_cd">Уменьшить вес</string>
+    <string name="wear_workout_weight_inc_cd">Увеличить вес</string>
+    <string name="wear_workout_reps_dec_cd">Уменьшить повторения</string>
+    <string name="wear_workout_reps_inc_cd">Увеличить повторения</string>
+    <string name="wear_workout_enable_sensors">Включить пульс</string>
+
+    <!-- Hydration -->
+    <string name="wear_water_title">Вода</string>
+    <string name="wear_water_progress_metric">%1$d / %2$d мл</string>
+    <string name="wear_water_progress_imperial">%1$s / %2$s fl oz</string>
+    <string name="wear_water_add_metric">+250 мл</string>
+    <string name="wear_water_add_imperial">+8 fl oz</string>
+    <string name="wear_water_custom">Своё значение</string>
+    <string name="wear_water_undo">Отменить</string>
+    <string name="wear_water_save">Сохранить</string>
+    <string name="wear_water_cancel">Отмена</string>
+    <string name="wear_water_range_error">Введите 1–5000 мл</string>
+    <string name="wear_water_dec_cd">Уменьшить объём воды</string>
+    <string name="wear_water_inc_cd">Увеличить объём воды</string>
+
+    <!-- Manual Vitals -->
+    <string name="wear_vitals_title">Показатели</string>
+    <string name="wear_vital_bp">Давление</string>
+    <string name="wear_vital_hr">Пульс</string>
+    <string name="wear_vital_glucose">Глюкоза</string>
+    <string name="wear_vital_temp">Температура</string>
+    <string name="wear_vital_spo2">SpO2</string>
+    <string name="wear_vital_step_systolic">Верхнее (мм рт. ст.)</string>
+    <string name="wear_vital_step_diastolic">Нижнее (мм рт. ст.)</string>
+    <string name="wear_vital_step_hr">Пульс (уд/мин)</string>
+    <string name="wear_vital_skip_hr">Без пульса</string>
+    <string name="wear_vital_log_hr">Записать пульс</string>
+    <string name="wear_vital_next">Далее</string>
+    <string name="wear_vital_save">Сохранить</string>
+    <string name="wear_vital_cancel">Отмена</string>
+    <string name="wear_vital_saved">Сохранено</string>
+    <string name="wear_vital_step_toggle">Шаг: ±%1$s</string>
+    <string name="wear_vital_dec_cd">Уменьшить значение</string>
+    <string name="wear_vital_inc_cd">Увеличить значение</string>
+    <string name="wear_vital_err_bp_relation">Верхнее должно быть больше нижнего</string>
+    <string name="wear_vital_err_range">Значение вне допустимого диапазона</string>
+
+    <!-- Voice & Text Notes -->
+    <string name="wear_note_title">Заметка</string>
+    <string name="wear_note_dictate">Голосом</string>
+    <string name="wear_note_keyboard">Клавиатура</string>
+    <string name="wear_note_counter">%1$d / 2000</string>
+    <string name="wear_note_max_error">Максимум 2000 символов</string>
+    <string name="wear_note_unavailable">Голосовой ввод недоступен — используйте клавиатуру</string>
+    <string name="wear_note_keyboard_done">Далее</string>
+    <string name="wear_note_cancel">Отмена</string>
+    <string name="wear_note_save">Сохранить</string>
+    <string name="wear_note_saved">Заметка сохранена</string>
+    <string name="wear_tag_illness">Болезнь</string>
+    <string name="wear_tag_checkup">Осмотр</string>
+    <string name="wear_tag_doctor">Врач</string>
+    <string name="wear_tag_exercises">Тренировка</string>
+    <string name="wear_note_input_prompt">Опишите заметку</string>
+
+    <!-- Today Tile & Watch Face Complications -->
+    <string name="wear_tile_label">Сегодня</string>
+    <string name="wear_tile_description">Вода, тренировки за неделю и последний показатель</string>
+    <string name="wear_tile_open_phone">Откройте приложение на телефоне</string>
+    <string name="wear_tile_vital_prefix">Показатель</string>
+    <string name="wear_complication_water_label">Вода за день</string>
+    <string name="wear_complication_workouts_label">Тренировки за неделю</string>
+
+    <!-- Localized Workout Categories, Reps & Custom Water -->
+    <string name="wear_workout_type_run">Бег</string>
+    <string name="wear_workout_type_fitness">Силовая</string>
+    <string name="wear_workout_type_yoga">Йога</string>
+    <string name="wear_workout_type_hiit">ВИИТ</string>
+    <string name="wear_workout_type_walking_hiking">Ходьба и поход</string>
+    <string name="wear_workout_type_cycling">Велосипед</string>
+    <string name="wear_workout_type_stretching_mobility">Растяжка</string>
+    <string name="wear_workout_type_pilates">Пилатес</string>
+    <string name="wear_workout_type_swimming">Плавание</string>
+    <string name="wear_workout_type_calisthenics">Калистеника</string>
+    <string name="wear_workout_reps_value">%1$d повт.</string>
+    <string name="wear_water_custom_metric">%1$d мл</string>
+    <string name="wear_water_custom_imperial">%1$s fl oz</string>
+    <string name="wear_water_range_error_imperial">Введите 0.1–169 fl oz</string>
+</resources>

@@ -27,7 +27,8 @@ class ProfileRepository(
     private val profileDao: ProfileDao,
     private val settings: ActiveProfileStore,
     private val eraser: ProfileDataEraser,
-    private val now: () -> Long = System::currentTimeMillis
+    private val now: () -> Long = System::currentTimeMillis,
+    private val onProfileArchivedOrDeleted: (suspend (String) -> Unit)? = null
 ) : ActiveProfileProvider {
 
     private val mutex = Mutex()
@@ -120,6 +121,7 @@ class ProfileRepository(
             return@withLock Result.failure(ProfileError.LastActive)
         }
         profileDao.setArchived(id, true, now())
+        onProfileArchivedOrDeleted?.invoke(id)
         Result.success(Unit)
     }
 
@@ -141,6 +143,7 @@ class ProfileRepository(
         if (profileDao.countActive() == 0) return@withLock Result.failure(ProfileError.LastActive)
         eraser.erase(id)
         profileDao.delete(id)
+        onProfileArchivedOrDeleted?.invoke(id)
         Result.success(Unit)
     }
 

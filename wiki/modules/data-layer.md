@@ -2,7 +2,7 @@
 
 > The Room persistence layer: entities, DAOs, converters, and the repositories that own local reads and writes.
 
-Last updated: 2026-11-30
+Last updated: 2026-12-30
 
 ## What lives here
 
@@ -75,8 +75,13 @@ transactional, profile-scoped erasure and writes a deletion marker for sync.
   and per-profile portion recall (`FoodPortionMemory`). `EatDiaryRepository` pairs
   local Room lookup with `OpenFoodFactsClient` caching and maintains one consolidated
   `#Nutrition` `JournalEntry` per `(profileId, localDate)`.
-- **Profiles.** `ProfileRepository` owns profile lifecycle and the active-profile
-  preference; profile entities/DAOs and `RoomProfileDataEraser` live alongside the
+- **Watch sync ledgers.** `JournalDatabase.kt` includes versioned tables
+  (`processed_watch_batches` and `watch_workout_hc_ledger`) supporting idempotent
+  Wearable Data Layer batch processing and at-most-once Health Connect workout
+  writes on `:app`.
+- **Profiles.** `ProfileRepository` owns profile lifecycle, the active-profile
+  preference, and watch-binding epoch notification hooks when profiles are archived
+  or deleted; profile entities/DAOs and `RoomProfileDataEraser` live alongside the
   other Room storage.
 
 ## Sync coexistence
